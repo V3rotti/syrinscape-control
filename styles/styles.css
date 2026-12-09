@@ -233,3 +233,16 @@ syrinscape-mood-picker {
 .syrinscape-exalted-links {
   padding-left: 1em;
 }
+
+.syrinscape-soundset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 420px;
+  overflow-y: auto;
+  margin-top: 6px;
+
+  .syrinscape-soundset[hidden] {
+    display: none;
+  }
+}

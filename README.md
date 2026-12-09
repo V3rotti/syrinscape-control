@@ -49,6 +49,10 @@ If [Exalted Scenes](https://foundryvtt.com/packages/exalted-scenes) is active, i
 
 From a macro: `syrinscapeControl.scenes.openExaltedLinkDialog()`.
 
+### Only your own soundsets in the picker
+
+In the module settings, **Mood picker soundsets → Choose soundsets** lets you tick the soundsets the mood picker offers, for example the ones in your Syrinscape campaign. Tick none to offer every mood.
+
 ### Smaller fixes
 
 - Hotbar macros now toggle: a second click stops the sound.
