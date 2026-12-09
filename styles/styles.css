@@ -231,7 +231,15 @@ syrinscape-mood-picker {
 }
 
 .syrinscape-exalted-links {
-  padding-left: 1em;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0 4px 0 0;
+  list-style: none;
+
+  li {
+    margin: 2px 0;
+  }
 }
 
 .syrinscape-soundset-list {
