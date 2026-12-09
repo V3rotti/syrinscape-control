@@ -1,83 +1,198 @@
-# Syrinscape Controller
+# Syrinscape Controller (Scene Moods fork)
 
-A spiritual successor to Wojtek Polak's (Frondeus) [SyrinControl](https://foundryvtt.com/packages/fvtt-syrin-control), this module allows you to control and play syrinscape elements within Foundry. This module works entirely within your browser running Foundry and does not require installing or running any third party software.
+Play [Syrinscape](https://syrinscape.com) moods and one-shots inside Foundry VTT, and let your scenes pick the music for you.
 
-### How to use
+This is a fork of [Syrinscape Controller](https://github.com/MetaMorphic-Digital/syrinscape-control) by MetaMorphic Digital, which is itself a successor to Wojtek Polak's [SyrinControl](https://foundryvtt.com/packages/fvtt-syrin-control). Everything the original does still works. On top of that, this fork adds:
 
-To be able to play sounds from Syrinscape, you will need your personal authentication token to allow third party applications like Foundry to fetch them.
+- **Moods for scenes:** activating a Foundry scene starts its moods.
+- **Moods for [Exalted Scenes](https://foundryvtt.com/packages/exalted-scenes):** broadcasting an Exalted Scene starts its moods.
+- **Combat music:** combat starts its own moods, and ending combat brings the scene's music back.
+- **Smooth scene changes:** only the moods that don't belong to the new scene stop.
+- **Link manager:** see every link in one place, auto-link Exalted Scenes by name, and export or import your links as a backup.
+- **Bug fixes and quality of life:** toggling hotbar macros, a search field in the browser, fewer console errors, and lighter loading for players.
 
-You can grab your authentication token at https://syrinscape.com/account/auth-token/. Then paste it into the game settings seen here:
+Everything runs in the browser. You don't need to install any extra software.
 
-![image](/assets/settings.png)
+---
 
-After this is done, move to the Playlist tab and open the Syrinscape Browser.
+## Contents
 
-![image](/assets/playlist-tab.png)
-![image](/assets/syrinscape-browser.png)
+1. [Requirements](#requirements)
+2. [Installation](#installation)
+3. [First setup](#first-setup)
+4. [Moods for Foundry scenes](#moods-for-foundry-scenes)
+5. [Moods for Exalted Scenes](#moods-for-exalted-scenes)
+6. [Combat music](#combat-music)
+7. [The link manager](#the-link-manager)
+8. [Browser, playlists and macros](#browser-playlists-and-macros)
+9. [Settings](#settings)
+10. [Macro and console API](#macro-and-console-api)
+11. [Troubleshooting](#troubleshooting)
+12. [Credits and license](#credits-and-license)
 
-Here you will be able to fetch your data from Syrinscape directly. It is recommended you only do this once there is a new update on the website or when you have created new moods you wish to make available in Foundry.
+---
 
-You may need to refresh (F5) your browser after fetching the data such that it is stored correctly.
+## Requirements
 
-Afterwards, you should be able to see all your available, owned moods and one-shots and be able to play them at will.
+- Foundry VTT **v14** (build 14.364 or newer).
+- A Syrinscape account with an active subscription, and your Syrinscape **auth token**.
+- Optional: [Exalted Scenes](https://foundryvtt.com/packages/exalted-scenes) (by Wand & Widgets), if you want moods for Exalted Scenes.
 
-### Playlists
+It works the same with any game system and on The Forge, self-hosted Foundry or the desktop app.
 
-The Syrinscape browser acccessed through the Playlist tab allows you to create custom playlists. Simply click the "Create Playlist" button in the browser (not in the Playlist tab), select the sounds you want, then finalize.
+## Installation
 
-### Macros
+Install from this manifest URL:
 
-To the left of each mood or one-shot in the browser is a draggable element. You can drag this onto your hotbar to create a utility macro for playing this single sound. Good for on-demand sound effects!
+```
+https://github.com/V3rotti/syrinscape-control/releases/latest/download/module.json
+```
 
-To reduce clutter, all macros created this way are stored in an automatically generated folder named "Syrinscape" in your macro directory to the right.
+- **Foundry:** Setup → Add-on Modules → Install Module → paste the URL into "Manifest URL" → Install.
+- **The Forge:** Bazaar → Install via manifest → paste the URL.
 
-### Website
+Then enable **Syrinscape Controller** in your world under Game Settings → Manage Modules.
 
-A tool is added to the AmbientSound canvas layer in left-side controls. This takes you to the Syrinscape website for direct customization.
+> **Note:** this fork uses the same module ID as the original (`syrinscape-control`). It replaces the original if that's installed, and your token, playlists and macros keep working. Updates then come from this fork. Don't install both side by side.
 
-![image](/assets/website.png)
+## First setup
 
-## Additions in this fork
+1. **Copy your token.** On [syrinscape.com/account/auth-token](https://syrinscape.com/account/auth-token/), copy your token. In Foundry, open Game Settings → Configure Settings → Syrinscape Controller, paste it into **Auth Token**, and save. Foundry reloads.
 
-### Moods for scenes
+   ![Auth token setting](/assets/settings.png)
 
-Open a scene's configuration. Its Ambience tab has a **Syrinscape** section where you pick one or more moods by name. When you activate the scene, those moods start. With "Stop other sounds first" ticked, everything else stops before they start. Moods that already play are not restarted.
+2. **Load your sounds.** Open the Playlists tab in the sidebar and click **Open Syrinscape Browser**. The first time, the module fetches your catalog of moods and one-shots. This can take a moment.
 
-### Moods for Exalted Scenes
+   ![Playlist tab](/assets/playlist-tab.png)
 
-If [Exalted Scenes](https://foundryvtt.com/packages/exalted-scenes) is active, its GM live dock gets a **Syrinscape mood** button. Broadcast a scene, click the button, pick the moods and save. From then on, broadcasting that scene starts its moods. The same window lists your other links so you can remove them.
+3. **Refresh after changes.** After you create new moods or soundsets on Syrinscape, or add them to your account, click **Refresh Listing** in the browser. Syrinscape asks that you don't do this more than about once a week.
 
-From a macro: `syrinscapeControl.scenes.openExaltedLinkDialog()`.
+4. **Optional: limit the mood picker to your own soundsets.** Under Configure Settings → Syrinscape Controller → **Mood picker soundsets → Choose soundsets**, tick the soundsets you actually use, for example the ones in your Syrinscape campaign. From then on, the mood pickers only offer those moods instead of the whole catalog. Leave everything unticked to offer all moods.
 
-### Only your own soundsets in the picker
+5. **Players** don't need to do anything. They hear the music in their own browser as soon as they've clicked once in Foundry, which is the browser's audio unlock. They don't need a Syrinscape account.
 
-In the module settings, **Mood picker soundsets → Choose soundsets** lets you tick the soundsets the mood picker offers, for example the ones in your Syrinscape campaign. Tick none to offer every mood.
+## Moods for Foundry scenes
 
-### Combat music
+Open a scene's configuration (right-click the scene → Configure). The **Basics** tab now has a **Syrinscape** section:
 
-Each scene's Syrinscape section also has **Combat moods**. When combat starts, those moods play (or the default combat moods, if the scene has none). When combat ends, the scene's moods come back. Turn this off with the "Combat music" module setting.
+- **Moods to play:** type part of a mood or soundset name, pick a mood from the list and press Enter. You can add several moods, and remove one with the ×.
+- **Stop other moods first:** whether other moods stop before these start (see [Scene change](#settings)).
+- **Combat moods:** see [Combat music](#combat-music).
 
-### Scene changes
+When you **activate** the scene, its moods start for everyone. Moods that are already playing don't restart, so jumping back and forth between two scenes with the same music doesn't interrupt it.
 
-The "Scene change" module setting decides what happens to the music already playing. **Smooth** (default) only stops moods from other soundsets, so moods in the same soundset crossfade and one-shots finish. **Hard cut** stops everything first.
+## Moods for Exalted Scenes
 
-### Managing links
+When Exalted Scenes is active, its GM live dock gets two buttons:
 
-**Module settings → Mood links → Manage mood links** (or the list button next to "Syrinscape mood" in the Exalted Scenes dock) opens a window with:
+- **♪ Syrinscape mood:** links the scene that is *currently broadcast* to moods. Broadcast a scene to your players, click the button, pick one or more moods, and click Save. From then on, broadcasting that scene starts its moods.
+- **☰ (list):** opens the [link manager](#the-link-manager).
 
-- all Exalted Scene and Foundry scene links, to edit or remove them without showing the scene,
-- the default combat moods,
-- **Auto-link by name**: suggests a mood for every Exalted Scene that has no link yet, based on matching names, for you to check and confirm,
-- **Export** and **Import** of all links as a JSON file, as a backup or for another world.
+The dialog also lists your other linked scenes. Tick a scene and save to remove its link.
 
-### Syrinscape catalog stays with the GM
+If you have many Exalted Scenes, use **Auto-link by name** in the link manager instead of linking them one by one.
 
-The catalog of your Syrinscape moods and elements used to be saved as a world setting, which every player downloaded when they joined. It now lives in the GM's browser (IndexedDB). Existing data moves over by itself the first time the GM loads the world. On a new browser or computer the GM's client fetches it again once.
+## Combat music
 
-### Smaller fixes
+When combat starts in the combat tracker, the module plays combat moods:
 
-- Hotbar macros now toggle: a second click stops the sound.
-- The browser has a search field for names and soundsets.
-- Switching moods updates the play/stop icons in the browser.
-- Player clients no longer throw errors when a one-shot ends.
-- The session id now syncs to player clients when it changes.
+1. the scene's own **Combat moods** (in the scene configuration), or, if it has none,
+2. the **default combat moods** (set in the link manager).
+
+When combat ends (End Combat), the combat moods stop and the moods that played before return. If you switch scenes during combat, the music stays on combat, and after the fight the music of the *new* scene plays.
+
+If no combat moods are set, combat doesn't change the music. You can turn the whole feature off with the **Combat music** setting.
+
+## The link manager
+
+Open it from Configure Settings → Syrinscape Controller → **Mood links → Manage mood links**, or from the list button in the Exalted Scenes dock. It shows:
+
+- **Auto-link by name:** suggests a mood for every Exalted Scene that has no link yet, by comparing the names. "Crowe and Sons Smithy" finds "05 Crowe and Sons Smithy", and "Main Street at Night" finds "03 Village - Streets (Night)". Good matches are ticked already. Check the list, change a mood in its dropdown where needed, untick rows you don't want, and click "Link ticked scenes". Naming your moods after your scenes makes this work best.
+- **Export / Import:** saves all links as a JSON file, including Exalted Scene links, Foundry scene links, default combat moods and the soundset filter. Import adds the links from such a file, and imported links replace existing ones for the same scene. Use it as a backup, or to bring your links into another world.
+- **Default combat moods:** pick them and click "Save combat moods".
+- **Exalted Scenes:** every linked Exalted Scene, with ✎ (edit without broadcasting) and 🗑 (remove).
+- **Foundry scenes:** every scene with moods. ✎ opens its configuration.
+
+## Browser, playlists and macros
+
+These work as in the original module, with a few improvements.
+
+- **Syrinscape Browser** (Playlists tab → Open Syrinscape Browser): moods and one-shots in two tabs, filters on the left, and a new **search field** for names and soundsets that filters as you type. Click the speaker icon to play, and click it again to stop. The icons now update correctly when a mood is replaced by another.
+
+  ![Syrinscape browser](/assets/syrinscape-browser.png)
+
+- **Playlists:** "Create Playlist" in the browser, tick sounds, then confirm. Moods and one-shots become a normal Foundry playlist.
+- **Hotbar macros:** drag the grip on the left of an entry onto your hotbar, or right-click it and choose Create Macro. Macros **toggle**: the first click starts the sound and the second stops it. They are stored in a "Syrinscape" macro folder.
+- **Syrinscape website:** a button in the Ambient Sounds scene controls opens the Syrinscape web player for mixing.
+
+  ![Website button](/assets/website.png)
+
+## Settings
+
+All of these are under Configure Settings → Syrinscape Controller.
+
+| Setting | What it does |
+|---|---|
+| **Auth Token** | Your Syrinscape token. Required. |
+| **Mood picker soundsets** | Which soundsets the mood pickers offer. None ticked means all. |
+| **Mood links** | Opens the link manager. |
+| **Combat music** | Play combat moods when combat starts and return to the scene's moods when it ends. On by default. |
+| **Scene change** | **Smooth** (default): only moods from other soundsets stop, moods within the same soundset crossfade, and one-shots finish. **Hard cut**: everything stops before the new moods start. |
+| **Log Exalted Scenes broadcasts** | Writes what Exalted Scenes sends to the console. Only needed for troubleshooting. Saved per browser. |
+
+## Macro and console API
+
+Everything is available under `syrinscapeControl` and can be used in script macros:
+
+```js
+// Playback
+syrinscapeControl.utils.playMood(1234567);
+syrinscapeControl.utils.stopMood(1234567);
+syrinscapeControl.utils.toggleMood(1234567);
+syrinscapeControl.utils.playElement(7654321);
+syrinscapeControl.utils.toggleElement(7654321);
+syrinscapeControl.utils.stopAll();
+syrinscapeControl.utils.setVolume(0.8);
+
+// Play several moods like a scene link would (stops other moods first)
+syrinscapeControl.scenes.playLinkedMoods(["m:1234567", "m:2345678"]);
+
+// Windows
+syrinscapeControl.scenes.openManager();
+syrinscapeControl.scenes.openExaltedLinkDialog();
+syrinscapeControl.scenes.openAutoLinkDialog();
+syrinscapeControl.scenes.openSoundsetFilterDialog();
+
+// Backup
+syrinscapeControl.scenes.exportLinks();
+syrinscapeControl.scenes.importLinks();
+```
+
+Mood and element IDs are the numbers in Syrinscape's remote-control links. A macro created from the browser also contains the ID.
+
+The module also fires the hook `syrinscapeControl.soundDataReady` when the GM's catalog has loaded.
+
+## Troubleshooting
+
+**No sound at all.** Check that the token is set (an error appears at startup if not) and that you have clicked once into Foundry, which the browser needs to allow audio. Ambient volume in Foundry's audio settings also controls Syrinscape's volume.
+
+**My own soundsets or new moods are missing.** Click **Refresh Listing** in the Syrinscape Browser.
+
+**The mood list is empty.** The catalog hasn't loaded yet in this browser. Open the Syrinscape Browser once, and it loads by itself.
+
+**The Exalted Scenes button says no scene was broadcast.** The module only knows about broadcasts since the last reload. Broadcast the scene again, then click the button.
+
+**Auto-link finds no Exalted Scenes.** Exalted Scenes doesn't publish an API, so the module looks for scenes in its stored data. If that fails, run `syrinscapeControl.scenes.debugExaltedStorage()` in the console (F12) and [open an issue](https://github.com/V3rotti/syrinscape-control/issues) with a screenshot of the output.
+
+**Exalted Scene links stopped working after an Exalted Scenes update.** Turn on **Log Exalted Scenes broadcasts**, broadcast a scene, and include the logged payload in an issue.
+
+**Where is my catalog stored?** In the GM's browser (IndexedDB), not in the world, so players don't download it when they join. On a new computer or browser it's fetched once automatically. Worlds that used the original module move their stored catalog over on the first load.
+
+## Credits and license
+
+- Original module: [Syrinscape Controller](https://github.com/MetaMorphic-Digital/syrinscape-control) by MetaMorphic Digital (Zhell), MIT license.
+- Inspired by [SyrinControl](https://github.com/frondeus/fvtt-syrin-control) by Wojtek Polak (Frondeus).
+- `lib/player.js` and `lib/integration.js` are Syrinscape's own web player libraries, bundled as in the original module.
+- Fork additions by V3rotti, also under the MIT license (see [LICENSE](LICENSE)).
+
+Syrinscape is a trademark of Syrinscape Pty Ltd. Exalted Scenes is made by Wand & Widgets. This fork isn't affiliated with either of them.
