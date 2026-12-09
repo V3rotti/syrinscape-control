@@ -9,6 +9,7 @@ import * as hooks from "./scripts/hooks.mjs";
 import * as utils from "./scripts/api.mjs";
 import * as fields from "./scripts/fields.mjs";
 import * as sceneMoods from "./scripts/scene-moods.mjs";
+import * as moodLinks from "./scripts/mood-links.mjs";
 
 window.customElements.define(fields.HTMLStringTagsListElement.tagName, fields.HTMLStringTagsListElement);
 
@@ -30,10 +31,17 @@ globalThis.syrinscapeControl = {
     playLinkedMoods: sceneMoods.playLinkedMoods,
     moodOptions: sceneMoods.moodOptions,
     openSoundsetFilterDialog: sceneMoods.openSoundsetFilterDialog,
+    openManager: moodLinks.openMoodLinksManager,
+    openAutoLinkDialog: moodLinks.openAutoLinkDialog,
+    exportLinks: moodLinks.exportLinks,
+    importLinks: moodLinks.importLinks,
+    findExaltedScenes: moodLinks.findExaltedScenes,
+    debugExaltedStorage: moodLinks.debugExaltedStorage,
   },
 };
 
 sceneMoods.registerSceneMoods();
+moodLinks.registerMoodLinks();
 
 /* -------------------------------------------------- */
 

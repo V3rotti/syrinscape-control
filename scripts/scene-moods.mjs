@@ -9,10 +9,26 @@ import { moduleId } from "./constants.mjs";
 const EXALTED_BROADCAST_HOOK = "exalted-scenes.sceneBroadcast";
 
 /** The world setting that stores Exalted Scene to mood links. */
-const EXALTED_SETTING = "exaltedSceneMoods";
+export const EXALTED_SETTING = "exaltedSceneMoods";
 
 /** The world setting that limits the mood picker to some soundsets. */
-const SOUNDSET_SETTING = "pickerSoundsets";
+export const SOUNDSET_SETTING = "pickerSoundsets";
+
+/** The world setting with the default combat moods. */
+export const COMBAT_SETTING = "combatMoods";
+
+/**
+ * The moods the module last started for a scene, so a scene change only stops what it started
+ * and combat can return to them afterwards.
+ * @type {{ids: string[], stopOthers: boolean}}
+ */
+let activeLinked = { ids: [], stopOthers: true };
+
+/**
+ * What played before combat started, and which combat moods were started.
+ * @type {{previous: {ids: string[], stopOthers: boolean}, combatIds: string[]}|null}
+ */
+let combatState = null;
 
 /**
  * The payload of the most recent Exalted Scenes broadcast.
@@ -71,9 +87,49 @@ export function moodOptions() {
  * @param {string} id   The mood id (`m:<id>`).
  * @returns {string}
  */
-function moodLabel(id) {
+export function moodLabel(id) {
   const mood = syrinscapeControl.storage?.soundData?.get(id);
   return mood?.name ?? id;
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * The soundset a mood belongs to.
+ * @param {string} id   The mood id (`m:<id>`).
+ * @returns {string|null}
+ */
+function soundsetOf(id) {
+  return syrinscapeControl.storage?.soundData?.get(id)?.soundset ?? null;
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Stop what plays before new moods start.
+ * In "smooth" mode only moods are stopped, and only those from other soundsets, so Syrinscape
+ * can crossfade within a soundset and one-shots finish. In "cut" mode everything stops.
+ * @param {string[]} ids    The moods about to start.
+ */
+async function stopOtherMoods(ids) {
+  try {
+    if (game.settings.get(moduleId, "transition") === "cut") {
+      await syrinscapeControl.utils.stopAll();
+      return;
+    }
+    const keep = new Set(ids);
+    const newSets = new Set(ids.map(soundsetOf).filter(Boolean));
+    const tracked = parseMoodIds(syrinscapeControl.storage?.playingMoods ?? []);
+    const playing = new Set([...activeLinked.ids, ...(combatState?.combatIds ?? []), ...tracked]);
+    for (const id of playing) {
+      if (keep.has(id)) continue;
+      const set = soundsetOf(id);
+      if (set && newSets.has(set)) continue;
+      await syrinscapeControl.utils.stopMood(id);
+    }
+  } catch (err) {
+    console.warn("Syrinscape Controller | Could not stop playing sounds.", err);
+  }
 }
 
 /* -------------------------------------------------- */
@@ -83,27 +139,85 @@ function moodLabel(id) {
  * Only the active GM sends the commands; Syrinscape plays them for everyone in the session.
  * @param {string[]} ids                    Mood ids.
  * @param {object} [options]
- * @param {boolean} [options.stopOthers]    Stop everything else that is playing first.
+ * @param {boolean} [options.stopOthers]    Stop other moods first.
+ * @param {boolean} [options.force]         Start the moods even if they seem to be playing.
+ * @param {boolean} [options.remember]      Remember these as the current scene's moods.
  * @returns {Promise<boolean>}              Whether anything was started.
  */
-export async function playLinkedMoods(ids, { stopOthers = true } = {}) {
+export async function playLinkedMoods(ids, { stopOthers = true, force = false, remember = true } = {}) {
   if (!game.user?.isActiveGM) return false;
   ids = parseMoodIds(ids);
   if (!ids.length) return false;
 
+  // During combat, scene changes only update what combat returns to.
+  if (remember && combatState) {
+    combatState.previous = { ids, stopOthers };
+    return false;
+  }
+
   // Don't restart moods that already play, e.g. when a scene is shown a second time.
   const storage = syrinscapeControl.storage;
-  if (ids.every(id => storage?.isPlaying(id))) return false;
-
-  if (stopOthers) {
-    try {
-      await syrinscapeControl.utils.stopAll();
-    } catch (err) {
-      console.warn("Syrinscape Controller | Could not stop playing sounds.", err);
-    }
+  const toStart = force ? ids : ids.filter(id => !storage?.isPlaying(id));
+  if (!toStart.length) {
+    if (remember) activeLinked = { ids, stopOthers };
+    return false;
   }
-  for (const id of ids) await syrinscapeControl.utils.playMood(id);
+
+  if (stopOthers) await stopOtherMoods(ids);
+  for (const id of toStart) await syrinscapeControl.utils.playMood(id);
+  if (remember) activeLinked = { ids, stopOthers };
   return true;
+}
+
+/* -------------------------------------------------- */
+/*   Combat                                           */
+/* -------------------------------------------------- */
+
+/**
+ * The combat moods for a combat: the scene's own, else the world default.
+ * @param {Combat} combat
+ * @returns {string[]}
+ */
+function combatMoodsFor(combat) {
+  const scene = combat?.scene ?? game.scenes.active;
+  const own = parseMoodIds(scene?.flags?.[moduleId]?.combatMoods);
+  return own.length ? own : parseMoodIds(game.settings.get(moduleId, COMBAT_SETTING));
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Start combat music when combat begins.
+ * @param {Combat} combat
+ */
+async function onCombatStart(combat) {
+  if (!game.user.isActiveGM || !game.settings.get(moduleId, "combatMusic") || combatState) return;
+  const ids = combatMoodsFor(combat);
+  if (!ids.length) return;
+  combatState = { previous: { ...activeLinked }, combatIds: ids, combatId: combat.id };
+  await stopOtherMoods(ids);
+  for (const id of ids) await syrinscapeControl.utils.playMood(id);
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Return to the scene's moods when combat ends.
+ * @param {Combat} combat
+ */
+async function onDeleteCombat(combat) {
+  if (!game.user.isActiveGM || !combatState || (combatState.combatId !== combat.id)) return;
+  const { previous, combatIds } = combatState;
+  combatState = null;
+
+  const keep = new Set(previous.ids);
+  for (const id of combatIds) {
+    if (!keep.has(id)) await syrinscapeControl.utils.stopMood(id);
+  }
+  if (previous.ids.length) {
+    activeLinked = { ids: [], stopOthers: previous.stopOthers };
+    await playLinkedMoods(previous.ids, { stopOthers: false, force: true });
+  }
 }
 
 /* -------------------------------------------------- */
@@ -243,7 +357,7 @@ export class MoodPickerElement extends HTMLElement {
  * @param {boolean} data.stopOthers
  * @returns {string}
  */
-function pickerFields(prefix, { moods = [], stopOthers = true } = {}) {
+export function pickerFields(prefix, { moods = [], stopOthers = true } = {}) {
   const i18n = key => game.i18n.localize(`SYRINSCAPE.SceneMoods.${key}`);
   return `
     <div class="form-group stacked">
@@ -266,9 +380,10 @@ function pickerFields(prefix, { moods = [], stopOthers = true } = {}) {
  * @param {HTMLElement} root      The element that holds the slot.
  * @param {string} name           Form field name for the mood ids.
  * @param {string[]} moods        Selected mood ids.
+ * @param {string} [selector]     Selector of the slot to fill.
  */
-function mountPicker(root, name, moods) {
-  const slot = root?.querySelector(".syrinscape-picker-slot");
+export function mountPicker(root, name, moods, selector = ".syrinscape-picker-slot:not(.combat)") {
+  const slot = root?.querySelector(selector);
   if (!slot) return;
   const picker = document.createElement(MoodPickerElement.tagName);
   picker.setAttribute("name", name);
@@ -302,8 +417,15 @@ function onRenderSceneConfig(app, html) {
     moods: flags.moods,
     stopOthers: flags.stopOthers ?? true,
   })}`;
+  fieldset.insertAdjacentHTML("beforeend", `
+    <div class="form-group stacked">
+      <label>${game.i18n.localize("SYRINSCAPE.SceneMoods.CombatLabel")}</label>
+      <div class="syrinscape-picker-slot combat"></div>
+      <p class="hint">${game.i18n.localize("SYRINSCAPE.SceneMoods.CombatHint")}</p>
+    </div>`);
   target.append(fieldset);
   mountPicker(fieldset, `flags.${moduleId}.moods`, flags.moods);
+  mountPicker(fieldset, `flags.${moduleId}.combatMoods`, flags.combatMoods, ".syrinscape-picker-slot.combat");
 }
 
 /* -------------------------------------------------- */
@@ -352,9 +474,10 @@ function onExaltedBroadcast(payload) {
   }
   if (!game.user.isActiveGM) return;
 
-  const { key } = exaltedSceneInfo(payload);
+  const { key, name } = exaltedSceneInfo(payload);
   if (!key) return;
-  const link = game.settings.get(moduleId, EXALTED_SETTING)[key];
+  const links = game.settings.get(moduleId, EXALTED_SETTING);
+  const link = links[key] ?? Object.values(links).find(l => name && (l?.name === name));
   if (!link?.moods?.length) return;
   playLinkedMoods(link.moods, { stopOthers: link.stopOthers ?? true });
 }
@@ -379,24 +502,26 @@ function onRenderExaltedDock(app, html) {
 /* -------------------------------------------------- */
 
 /**
- * Open a dialog to link the live Exalted Scene to moods and to manage existing links.
- * @returns {Promise<void>}
+ * Open a dialog to link an Exalted Scene to moods. Without a target, the live scene is used
+ * and the other links are listed for removal.
+ * @param {{key: string, name: string}} [target]   A specific linked scene to edit.
+ * @returns {Promise<boolean>}                      Whether anything was saved.
  */
-export async function openExaltedLinkDialog() {
+export async function openExaltedLinkDialog(target) {
   const i18n = key => game.i18n.localize(`SYRINSCAPE.SceneMoods.${key}`);
   const links = foundry.utils.deepClone(game.settings.get(moduleId, EXALTED_SETTING));
-  const { key, name } = exaltedSceneInfo(lastExaltedBroadcast);
+  const { key, name } = target ?? exaltedSceneInfo(lastExaltedBroadcast);
   const esc = foundry.utils.escapeHTML ?? (s => s);
 
   let content = "";
   if (key) {
-    content += `<p>${i18n("ExaltedLive")}: <strong>${esc(name)}</strong></p>`;
+    content += `<p>${i18n(target ? "ExaltedScene" : "ExaltedLive")}: <strong>${esc(name)}</strong></p>`;
     content += pickerFields("", links[key] ?? {});
   } else {
     content += `<p class="hint">${i18n("ExaltedNoLive")}</p>`;
   }
 
-  const others = Object.entries(links).filter(([k, v]) => (k !== key) && v?.moods?.length);
+  const others = target ? [] : Object.entries(links).filter(([k, v]) => (k !== key) && v?.moods?.length);
   if (others.length) {
     content += `<h4>${i18n("ExaltedExisting")} (${others.length})</h4><ul class="syrinscape-exalted-links">`;
     for (const [i, [k, v]] of others.entries()) {
@@ -421,7 +546,7 @@ export async function openExaltedLinkDialog() {
       if (key) mountPicker(element, "moods", links[key]?.moods ?? []);
     },
   });
-  if (!result) return;
+  if (!result) return false;
 
   if (key) {
     const moods = parseMoodIds(result.moods);
@@ -434,6 +559,7 @@ export async function openExaltedLinkDialog() {
 
   await game.settings.set(moduleId, EXALTED_SETTING, links);
   ui.notifications.info("SYRINSCAPE.SceneMoods.Saved", { localize: true });
+  return true;
 }
 
 /* -------------------------------------------------- */
@@ -541,6 +667,34 @@ export function registerSceneMoods() {
       type: SoundsetFilterMenu,
       restricted: true,
     });
+    game.settings.register(moduleId, COMBAT_SETTING, {
+      type: new foundry.data.fields.ArrayField(new foundry.data.fields.StringField()),
+      scope: "world",
+      config: false,
+      default: [],
+    });
+    game.settings.register(moduleId, "combatMusic", {
+      name: "SYRINSCAPE.SceneMoods.CombatMusicName",
+      hint: "SYRINSCAPE.SceneMoods.CombatMusicHint",
+      type: new foundry.data.fields.BooleanField(),
+      scope: "world",
+      config: true,
+      default: true,
+    });
+    game.settings.register(moduleId, "transition", {
+      name: "SYRINSCAPE.SceneMoods.TransitionName",
+      hint: "SYRINSCAPE.SceneMoods.TransitionHint",
+      type: new foundry.data.fields.StringField({
+        choices: {
+          smooth: "SYRINSCAPE.SceneMoods.TransitionSmooth",
+          cut: "SYRINSCAPE.SceneMoods.TransitionCut",
+        },
+        initial: "smooth",
+      }),
+      scope: "world",
+      config: true,
+      default: "smooth",
+    });
     game.settings.register(moduleId, "debugExalted", {
       name: "SYRINSCAPE.SceneMoods.DebugName",
       hint: "SYRINSCAPE.SceneMoods.DebugHint",
@@ -555,4 +709,6 @@ export function registerSceneMoods() {
   Hooks.on("updateScene", onUpdateScene);
   Hooks.on(EXALTED_BROADCAST_HOOK, onExaltedBroadcast);
   Hooks.on("renderExaltedScenesGMLiveDock", onRenderExaltedDock);
+  Hooks.on("combatStart", onCombatStart);
+  Hooks.on("deleteCombat", onDeleteCombat);
 }
