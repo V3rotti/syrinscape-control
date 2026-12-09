@@ -53,6 +53,27 @@ From a macro: `syrinscapeControl.scenes.openExaltedLinkDialog()`.
 
 In the module settings, **Mood picker soundsets → Choose soundsets** lets you tick the soundsets the mood picker offers, for example the ones in your Syrinscape campaign. Tick none to offer every mood.
 
+### Combat music
+
+Each scene's Syrinscape section also has **Combat moods**. When combat starts, those moods play (or the default combat moods, if the scene has none). When combat ends, the scene's moods come back. Turn this off with the "Combat music" module setting.
+
+### Scene changes
+
+The "Scene change" module setting decides what happens to the music already playing. **Smooth** (default) only stops moods from other soundsets, so moods in the same soundset crossfade and one-shots finish. **Hard cut** stops everything first.
+
+### Managing links
+
+**Module settings → Mood links → Manage mood links** (or the list button next to "Syrinscape mood" in the Exalted Scenes dock) opens a window with:
+
+- all Exalted Scene and Foundry scene links, to edit or remove them without showing the scene,
+- the default combat moods,
+- **Auto-link by name**: suggests a mood for every Exalted Scene that has no link yet, based on matching names, for you to check and confirm,
+- **Export** and **Import** of all links as a JSON file, as a backup or for another world.
+
+### Syrinscape catalog stays with the GM
+
+The catalog of your Syrinscape moods and elements used to be saved as a world setting, which every player downloaded when they joined. It now lives in the GM's browser (IndexedDB). Existing data moves over by itself the first time the GM loads the world. On a new browser or computer the GM's client fetches it again once.
+
 ### Smaller fixes
 
 - Hotbar macros now toggle: a second click stops the sound.

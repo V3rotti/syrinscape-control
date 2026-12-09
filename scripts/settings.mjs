@@ -30,14 +30,14 @@ export default class SyrinscapeSettingsHandler {
         type: new TypedObjectField(new ObjectField()),
         scope: "world",
         config: false,
-        onChange: () => ui.syrinscapeBrowser.render(),
+        // Legacy: the catalog now lives in the GM's browser. Kept registered to migrate old worlds.
       },
 
       soundsetInfo: {
         type: new ArrayField(new ObjectField()),
         scope: "world",
         config: false,
-        onChange: () => ui.syrinscapeBrowser.render(),
+        // Legacy: see bulkData.
       },
 
       address: {

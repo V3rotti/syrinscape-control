@@ -226,8 +226,16 @@ syrinscape-mood-picker {
 }
 
 .syrinscape-exalted-link {
-  width: 100%;
+  display: inline-flex;
+  width: calc(100% - 40px);
   margin-bottom: 4px;
+}
+
+.syrinscape-links-open {
+  display: inline-flex;
+  width: 36px;
+  margin-bottom: 4px;
+  margin-left: 4px;
 }
 
 .syrinscape-exalted-links {
@@ -252,5 +260,48 @@ syrinscape-mood-picker {
 
   .syrinscape-soundset[hidden] {
     display: none;
+  }
+}
+
+/* Mood links manager */
+#syrinscape-mood-links {
+  .syrinscape-links-tools {
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .syrinscape-links-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr 20px 20px;
+      gap: 6px;
+      align-items: center;
+      padding: 3px 0;
+      border-bottom: 1px solid var(--color-border-light-2, rgba(128, 128, 128, 0.3));
+    }
+
+    .moods {
+      opacity: 0.8;
+      font-size: var(--font-size-12, 12px);
+    }
+  }
+}
+
+.syrinscape-autolink-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 480px;
+  overflow-y: auto;
+
+  .syrinscape-autolink-row {
+    display: grid;
+    grid-template-columns: 24px 1fr 1.3fr;
+    gap: 6px;
+    align-items: center;
   }
 }

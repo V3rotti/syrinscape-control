@@ -1,4 +1,5 @@
 import { moduleId } from "./constants.mjs";
+import { cacheGet, cacheSet } from "./cache.mjs";
 
 /** @import { SyrinCollection } from "./api.mjs" */
 
@@ -39,7 +40,39 @@ export default class SyrinscapeStorage {
   /* -------------------------------------------------- */
 
   /**
+   * The raw catalog, keyed by entry id. Only loaded for the active GM.
+   * @type {Record<string, object>|null}
+   */
+  #bulk = null;
+
+  /* -------------------------------------------------- */
+
+  /**
+   * The raw soundset list. Only loaded for the active GM.
+   * @type {object[]|null}
+   */
+  #soundsetData = null;
+
+  /* -------------------------------------------------- */
+
+  /**
+   * Read a legacy world setting and clear it, so players stop downloading it on login.
+   * @param {string} key        The setting key.
+   * @param {any} empty         The empty value to store afterwards.
+   * @returns {Promise<any>}    The legacy value, or null.
+   */
+  async #takeLegacySetting(key, empty) {
+    const value = game.settings.get(moduleId, key);
+    if (foundry.utils.isEmpty(value)) return null;
+    await game.settings.set(moduleId, key, empty);
+    return value;
+  }
+
+  /* -------------------------------------------------- */
+
+  /**
    * Perform initialization of sound data.
+   * The catalog lives in the GM's browser (IndexedDB), not in a world setting.
    * @param {boolean} [reset=false] Whether to re-download the bulk data and reset the available lists.
    * @returns {Promise<boolean|void>}   Whether initialization was successful.
    */
@@ -57,30 +90,43 @@ export default class SyrinscapeStorage {
     // not awaiting so this can run in parallel
     this.loadSoundSets(reset);
 
-    const SETTING = "bulkData";
+    /** @type {Record<string, object>|undefined} */
+    let data = reset ? null : await cacheGet("bulkData");
 
-    /** @type {Record<string, string | null>[]} */
-    let data = game.settings.get(moduleId, SETTING);
-    if (foundry.utils.isEmpty(data) || reset) {
-      const rawData = await syrinscapeControl.sound.bulkData();
-      if (rawData) {
-        data = rawData.reduce((acc, e) => {
-          acc[e.id] = e;
-          return acc;
-        }, {});
-        await game.settings.set(moduleId, SETTING, data);
-
-        this.#collection = null;
-
-        ui.notifications.success("SYRINSCAPE.BulkDataRequest.Success", { localize: true });
-
-        return this.#initialized = true;
-      }
-    } else {
-      return this.#initialized = true;
+    if (foundry.utils.isEmpty(data) && !reset) {
+      data = await this.#takeLegacySetting("bulkData", {});
+      if (data) await cacheSet("bulkData", data);
     }
 
-    return false;
+    if (foundry.utils.isEmpty(data)) {
+      const rawData = await syrinscapeControl.sound.bulkData();
+      if (!rawData) return false;
+      data = rawData.reduce((acc, e) => {
+        acc[e.id] = e;
+        return acc;
+      }, {});
+      await cacheSet("bulkData", data);
+      ui.notifications.success("SYRINSCAPE.BulkDataRequest.Success", { localize: true });
+    }
+
+    this.#bulk = data;
+    this.#collection = null;
+    this.#initialized = true;
+    if (reset) this.#resetBrowser();
+    Hooks.callAll("syrinscapeControl.soundDataReady", this);
+    return true;
+  }
+
+  /* -------------------------------------------------- */
+
+  /**
+   * Replace the browser so it picks up the new data without a page reload.
+   */
+  #resetBrowser() {
+    const wasOpen = ui.syrinscapeBrowser?.rendered;
+    ui.syrinscapeBrowser?.close();
+    ui.syrinscapeBrowser = new CONFIG.ui.syrinscapeBrowser();
+    if (wasOpen) ui.syrinscapeBrowser.render({ force: true });
   }
 
   /* -------------------------------------------------- */
@@ -90,12 +136,11 @@ export default class SyrinscapeStorage {
    * @type {SyrinCollection}
    */
   get soundData() {
-    if (!this.#initialized) return null;
+    if (!this.#initialized || !this.#bulk) return null;
     if (this.#collection) return this.#collection;
-    const data = game.settings.get(moduleId, "bulkData");
 
     const collection = new syrinscapeControl.utils.SyrinCollection();
-    for (const [id, object] of Object.entries(data)) {
+    for (const [id, object] of Object.entries(this.#bulk)) {
       collection.set(id, object);
     }
     return this.#collection = collection;
@@ -114,21 +159,24 @@ export default class SyrinscapeStorage {
     }
     if (!game.user?.isActiveGM) return;
 
-    if (this.#soundsets && !reset) {
+    if (this.#soundsetData && !reset) {
       throw new Error("The soundsets have already been initialized!");
     }
 
-    await syrinscape.config.init();
-
-    const SETTING = "soundsetInfo";
-
-    let data = game.settings.get(moduleId, SETTING);
-    if (foundry.utils.isEmpty(data) || reset) {
-      data = await syrinscapeControl.sound.listSoundSets();
-      game.settings.set(moduleId, SETTING, data);
-
-      this.#soundsets = null;
+    let data = reset ? null : await cacheGet("soundsetInfo");
+    if (foundry.utils.isEmpty(data) && !reset) {
+      data = await this.#takeLegacySetting("soundsetInfo", []);
+      if (data) await cacheSet("soundsetInfo", data);
     }
+    if (foundry.utils.isEmpty(data)) {
+      await syrinscape.config.init();
+      data = await syrinscapeControl.sound.listSoundSets();
+      await cacheSet("soundsetInfo", data);
+    }
+
+    this.#soundsetData = data;
+    this.#soundsets = null;
+    if (ui.syrinscapeBrowser?.rendered) ui.syrinscapeBrowser.render();
   }
 
   /* -------------------------------------------------- */
@@ -147,9 +195,9 @@ export default class SyrinscapeStorage {
    */
   get soundSets() {
     if (this.#soundsets) return this.#soundsets;
-    const data = game.settings.get(moduleId, "soundsetInfo");
     const collection = new foundry.utils.Collection();
-    for (const soundset of data) {
+    if (!this.#soundsetData) return collection;
+    for (const soundset of this.#soundsetData) {
       collection.set(soundset.id, {
         _id: soundset.id,
         name: soundset.name,
