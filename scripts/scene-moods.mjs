@@ -69,7 +69,7 @@ export function moodOptions() {
   const moods = data.getByType("mood").filter(mood => !allowed.size || allowed.has(mood.soundset));
   const options = moods.map(mood => {
     const soundset = soundSets?.getName(mood.soundset)?.fullName ?? mood.soundset;
-    return { value: mood.id, label: soundset ? `${mood.name} (${soundset})` : mood.name };
+    return { value: mood.id, label: soundset ? `${soundset}: ${mood.name}` : mood.name, soundset: soundset ?? "", name: mood.name };
   });
 
   // Labels must be unique, because the picker maps a typed label back to an id.
@@ -77,7 +77,7 @@ export function moodOptions() {
   for (const o of options) counts.set(o.label, (counts.get(o.label) ?? 0) + 1);
   for (const o of options) if (counts.get(o.label) > 1) o.label = `${o.label} [${o.value}]`;
 
-  return options.sort((a, b) => a.label.localeCompare(b.label));
+  return options.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }));
 }
 
 /* -------------------------------------------------- */
@@ -89,7 +89,9 @@ export function moodOptions() {
  */
 export function moodLabel(id) {
   const mood = syrinscapeControl.storage?.soundData?.get(id);
-  return mood?.name ?? id;
+  if (!mood) return id;
+  const soundset = syrinscapeControl.storage.soundSets?.getName(mood.soundset)?.fullName ?? mood.soundset;
+  return soundset ? `${soundset}: ${mood.name}` : mood.name;
 }
 
 /* -------------------------------------------------- */

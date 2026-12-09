@@ -32,7 +32,7 @@ globalThis.syrinscapeControl = {
     moodOptions: sceneMoods.moodOptions,
     openSoundsetFilterDialog: sceneMoods.openSoundsetFilterDialog,
     openManager: moodLinks.openMoodLinksManager,
-    openAutoLinkDialog: moodLinks.openAutoLinkDialog,
+    openBulkLinkDialog: moodLinks.openBulkLinkDialog,
     exportLinks: moodLinks.exportLinks,
     importLinks: moodLinks.importLinks,
     findExaltedScenes: moodLinks.findExaltedScenes,

@@ -5,7 +5,7 @@ import {
 } from "./scene-moods.mjs";
 
 /**
- * Managing mood links: an overview window, auto-linking Exalted Scenes by name,
+ * Managing mood links: an overview window, bulk linking of scenes to moods,
  * and export/import of all links.
  */
 
@@ -111,121 +111,172 @@ export function debugExaltedStorage() {
 }
 
 /* -------------------------------------------------- */
-/*   Name matching                                    */
+/*   Bulk link                                        */
 /* -------------------------------------------------- */
 
-const STOP_WORDS = new Set(["the", "of", "a", "an", "at", "and", "in", "on", "to", "by", "for"]);
-
 /**
- * Split a name into comparable words: lower case, "&" as "and", no numbers or filler words,
- * plural "s" dropped.
- * @param {string} text
- * @returns {Set<string>}
+ * Every scene that can carry a link: Exalted Scenes first, then Foundry scenes.
+ * @returns {{id: string, kind: "exalted"|"scene", key: string, name: string, moods: string[]}[]}
  */
-function words(text) {
-  return new Set(String(text ?? "").toLowerCase()
-    .replace(/&/g, " and ")
-    .replace(/['’]/g, "")
-    .split(/[^a-z0-9]+/)
-    .filter(w => w && !STOP_WORDS.has(w) && !/^\d+$/.test(w))
-    .map(w => ((w.length > 3) && w.endsWith("s") ? w.slice(0, -1) : w)));
+function bulkRows() {
+  const links = game.settings.get(moduleId, EXALTED_SETTING);
+  const exalted = findExaltedScenes().map(s => ({
+    kind: "exalted", key: s.key, name: s.name, moods: parseMoodIds(links[s.key]?.moods),
+  }));
+  const scenes = game.scenes.contents
+    .map(s => ({ kind: "scene", key: s.id, name: s.name, moods: parseMoodIds(s.flags?.[moduleId]?.moods) }))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+  return [...exalted, ...scenes].map((r, i) => ({ ...r, id: String(i) }));
 }
 
 /* -------------------------------------------------- */
 
 /**
- * How well a mood name fits a scene name, from 0 to 1.
- * @param {Set<string>} sceneWords
- * @param {Set<string>} moodWords
- * @returns {number}
+ * The mood options as a <select>, grouped by soundset.
+ * @param {{value: string, label: string, soundset: string, name: string}[]} options
+ * @returns {string}
  */
-function matchScore(sceneWords, moodWords) {
-  if (!sceneWords.size || !moodWords.size) return 0;
-  let hits = 0;
-  for (const w of sceneWords) if (moodWords.has(w)) hits++;
-  return (0.7 * hits / sceneWords.size) + (0.3 * hits / moodWords.size);
+function moodSelectHTML(options) {
+  const groups = new Map();
+  for (const o of options) {
+    if (!groups.has(o.soundset)) groups.set(o.soundset, []);
+    groups.get(o.soundset).push(o);
+  }
+  let html = `<select class="syrinscape-bulk-mood"><option value="">${i18n("BulkPickMood")}</option>`;
+  for (const [soundset, list] of groups) {
+    html += `<optgroup label="${esc(soundset || "–")}">`;
+    for (const o of list) html += `<option value="${esc(o.value)}">${esc(o.name ?? o.label)}</option>`;
+    html += "</optgroup>";
+  }
+  return `${html}</select>`;
 }
 
 /* -------------------------------------------------- */
 
 /**
- * Suggest moods for a scene name.
- * @param {string} sceneName
- * @param {{value: string, label: string, words: Set<string>}[]} moods
- * @param {number} [limit=8]
- * @returns {{value: string, label: string, score: number}[]}
- */
-function suggestMoods(sceneName, moods, limit = 8) {
-  const sceneWords = words(sceneName);
-  return moods
-    .map(m => ({ value: m.value, label: m.label, score: matchScore(sceneWords, m.words) }))
-    .filter(m => m.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
-}
-
-/* -------------------------------------------------- */
-/*   Auto-link                                        */
-/* -------------------------------------------------- */
-
-/** Suggestions at or above this score are ticked by default. */
-const AUTO_TICK_SCORE = 0.5;
-
-/**
- * Suggest a mood for every Exalted Scene without a link, by name, and save the ones the GM keeps.
+ * Link many scenes at once: tick scenes, pick a mood, apply, and save.
+ * Works for Exalted Scenes and Foundry scenes alike.
  * @returns {Promise<boolean>}    Whether links were saved.
  */
-export async function openAutoLinkDialog() {
+export async function openBulkLinkDialog() {
   const options = moodOptions();
   if (!options.length) {
     ui.notifications.warn("SYRINSCAPE.SceneMoods.PickerNoData", { localize: true });
     return false;
   }
-  const links = foundry.utils.deepClone(game.settings.get(moduleId, EXALTED_SETTING));
-  const linkedNames = new Set(Object.values(links).map(l => l?.name));
-  const scenes = findExaltedScenes().filter(s => !links[s.key]?.moods?.length && !linkedNames.has(s.name));
-  if (!scenes.length) {
-    ui.notifications.info(i18n("AutoNone"));
+  const rows = bulkRows();
+  if (!rows.length) {
+    ui.notifications.info(i18n("BulkNoScenes"));
     return false;
   }
 
-  const moods = options.map(o => ({ ...o, words: words(syrinscapeControl.storage.soundData?.get(o.value)?.name ?? o.label) }));
-  const rows = scenes.map(scene => ({ ...scene, suggestions: suggestMoods(scene.name, moods) }));
+  /** Pending changes: row id -> mood id, or null to remove the link. */
+  const changes = new Map();
+  const current = ids => ids.map(id => esc(moodLabel(id))).join(", ") || "–";
 
-  let content = `<p class="hint">${i18n("AutoHint")}</p><div class="syrinscape-autolink-list">`;
-  for (const [i, row] of rows.entries()) {
-    const best = row.suggestions[0];
-    const tick = best && (best.score >= AUTO_TICK_SCORE);
-    const choices = row.suggestions.map((s, j) => `<option value="${esc(s.value)}" ${j === 0 ? "selected" : ""}>${esc(s.label)}</option>`).join("");
-    content += `<div class="syrinscape-autolink-row">
-      <input type="checkbox" name="use_${i}" ${tick ? "checked" : ""} ${best ? "" : "disabled"}>
-      <span class="scene">${esc(row.name)}</span>
-      <select name="mood_${i}" ${best ? "" : "disabled"}>${choices || `<option value="">${i18n("AutoNoMatch")}</option>`}</select>
-    </div>`;
+  let content = `<p class="hint">${i18n("BulkHint")}</p>
+    <div class="syrinscape-bulk-tools">
+      <input type="search" class="syrinscape-bulk-search" placeholder="${i18n("BulkSearch")}">
+      <label class="syrinscape-bulk-unlinked"><input type="checkbox"> ${i18n("BulkOnlyUnlinked")}</label>
+    </div>
+    <div class="syrinscape-bulk-tools">
+      ${moodSelectHTML(options)}
+      <button type="button" class="syrinscape-bulk-apply"><i class="fa-solid fa-link"></i> ${i18n("BulkApply")}</button>
+      <button type="button" class="syrinscape-bulk-clear"><i class="fa-solid fa-link-slash"></i> ${i18n("BulkRemove")}</button>
+    </div>
+    <div class="syrinscape-bulk-list">
+      <div class="syrinscape-bulk-row header">
+        <input type="checkbox" class="syrinscape-bulk-all" data-tooltip="${i18n("BulkTickAll")}">
+        <span>${i18n("BulkScene")}</span><span>${i18n("BulkCurrent")}</span><span>${i18n("BulkNew")}</span>
+      </div>`;
+  let lastKind = null;
+  for (const row of rows) {
+    if (row.kind !== lastKind) {
+      content += `<div class="syrinscape-bulk-group">${i18n(row.kind === "exalted" ? "ExaltedLegend" : "ScenesLegend")}</div>`;
+      lastKind = row.kind;
+    }
+    content += `<label class="syrinscape-bulk-row" data-row="${row.id}" data-name="${esc(row.name.toLowerCase())}" data-linked="${row.moods.length ? 1 : 0}">
+        <input type="checkbox" class="syrinscape-bulk-tick">
+        <span class="name">${esc(row.name)}</span>
+        <span class="moods">${current(row.moods)}</span>
+        <span class="new"></span>
+      </label>`;
   }
   content += "</div>";
 
   const result = await foundry.applications.api.DialogV2.prompt({
-    window: { title: "SYRINSCAPE.Links.AutoTitle", resizable: true },
-    position: { width: 760, height: 680 },
+    window: { title: "SYRINSCAPE.Links.BulkTitle", resizable: true },
+    position: { width: 860, height: 760 },
     content,
     ok: {
-      label: "SYRINSCAPE.Links.AutoSave",
-      callback: (event, button) => new foundry.applications.ux.FormDataExtended(button.form).object,
+      label: "SYRINSCAPE.Links.BulkSave",
+      callback: () => true,
     },
     rejectClose: false,
-  });
-  if (!result) return false;
+    render: (event, dialog) => {
+      const element = dialog?.element ?? event?.target?.element;
+      if (!element) return;
+      const search = element.querySelector(".syrinscape-bulk-search");
+      const unlinked = element.querySelector(".syrinscape-bulk-unlinked input");
+      const select = element.querySelector(".syrinscape-bulk-mood");
+      const rowEls = [...element.querySelectorAll(".syrinscape-bulk-row[data-row]")];
+      const visible = () => rowEls.filter(r => !r.hidden);
+      const ticked = () => visible().filter(r => r.querySelector(".syrinscape-bulk-tick").checked);
 
-  let count = 0;
-  for (const [i, row] of rows.entries()) {
-    const mood = parseMoodIds(result[`mood_${i}`])[0];
-    if (!result[`use_${i}`] || !mood) continue;
-    links[row.key] = { name: row.name, moods: [mood], stopOthers: true };
-    count++;
+      const filter = () => {
+        const q = search.value.trim().toLowerCase();
+        for (const r of rowEls) {
+          const linked = changes.has(r.dataset.row) ? changes.get(r.dataset.row) !== null : r.dataset.linked === "1";
+          r.hidden = (!!q && !r.dataset.name.includes(q)) || (unlinked.checked && linked);
+        }
+      };
+      const mark = (rowEl, value) => {
+        changes.set(rowEl.dataset.row, value);
+        const cell = rowEl.querySelector(".new");
+        cell.textContent = value ? moodLabel(value) : i18n("BulkRemoved");
+        rowEl.classList.add("changed");
+        rowEl.querySelector(".syrinscape-bulk-tick").checked = false;
+      };
+
+      search.addEventListener("input", filter);
+      search.addEventListener("keydown", ev => {
+        if (ev.key === "Enter") ev.preventDefault();
+      });
+      unlinked.addEventListener("change", filter);
+      element.querySelector(".syrinscape-bulk-all").addEventListener("change", ev => {
+        for (const r of visible()) r.querySelector(".syrinscape-bulk-tick").checked = ev.currentTarget.checked;
+      });
+      element.querySelector(".syrinscape-bulk-apply").addEventListener("click", () => {
+        if (!select.value) return ui.notifications.warn(i18n("BulkPickFirst"));
+        const list = ticked();
+        if (!list.length) return ui.notifications.warn(i18n("BulkTickFirst"));
+        for (const r of list) mark(r, select.value);
+        element.querySelector(".syrinscape-bulk-all").checked = false;
+      });
+      element.querySelector(".syrinscape-bulk-clear").addEventListener("click", () => {
+        const list = ticked();
+        if (!list.length) return ui.notifications.warn(i18n("BulkTickFirst"));
+        for (const r of list) mark(r, null);
+        element.querySelector(".syrinscape-bulk-all").checked = false;
+      });
+    },
+  });
+  if (!result || !changes.size) return false;
+
+  const links = foundry.utils.deepClone(game.settings.get(moduleId, EXALTED_SETTING));
+  const updates = [];
+  for (const [id, mood] of changes) {
+    const row = rows[Number(id)];
+    if (row.kind === "exalted") {
+      if (mood) links[row.key] = { name: row.name, moods: [mood], stopOthers: links[row.key]?.stopOthers ?? true };
+      else delete links[row.key];
+    } else {
+      updates.push({ _id: row.key, [`flags.${moduleId}.moods`]: mood ?? "" });
+    }
   }
   await game.settings.set(moduleId, EXALTED_SETTING, links);
-  ui.notifications.info(game.i18n.format("SYRINSCAPE.Links.AutoSaved", { count }));
+  if (updates.length) await getDocumentClass("Scene").updateDocuments(updates);
+  ui.notifications.info(game.i18n.format("SYRINSCAPE.Links.BulkSaved", { count: changes.size }));
   return true;
 }
 
@@ -339,7 +390,7 @@ export async function importLinks() {
 /* -------------------------------------------------- */
 
 /**
- * A window that lists all mood links and offers auto-link, export, import and the default combat moods.
+ * A window that lists all mood links and offers bulk link, export, import and the default combat moods.
  */
 export class MoodLinksManager extends foundry.applications.api.ApplicationV2 {
   /** @inheritdoc */
@@ -358,7 +409,7 @@ export class MoodLinksManager extends foundry.applications.api.ApplicationV2 {
       editLink: MoodLinksManager.#onEditLink,
       removeLink: MoodLinksManager.#onRemoveLink,
       openScene: MoodLinksManager.#onOpenScene,
-      autoLink: MoodLinksManager.#onAutoLink,
+      bulkLink: MoodLinksManager.#onBulkLink,
       exportLinks: () => exportLinks(),
       importLinks: MoodLinksManager.#onImport,
     },
@@ -384,7 +435,7 @@ export class MoodLinksManager extends foundry.applications.api.ApplicationV2 {
 
     let html = `
       <section class="syrinscape-links-tools flexrow">
-        <button type="button" data-action="autoLink"><i class="fa-solid fa-wand-magic-sparkles"></i> ${i18n("AutoButton")}</button>
+        <button type="button" data-action="bulkLink"><i class="fa-solid fa-link"></i> ${i18n("BulkButton")}</button>
         <button type="button" data-action="exportLinks"><i class="fa-solid fa-file-export"></i> ${i18n("Export")}</button>
         <button type="button" data-action="importLinks"><i class="fa-solid fa-file-import"></i> ${i18n("Import")}</button>
       </section>
@@ -498,8 +549,8 @@ export class MoodLinksManager extends foundry.applications.api.ApplicationV2 {
   /**
    * @this {MoodLinksManager}
    */
-  static async #onAutoLink() {
-    if (await openAutoLinkDialog()) this.render();
+  static async #onBulkLink() {
+    if (await openBulkLinkDialog()) this.render();
   }
 
   /* -------------------------------------------------- */

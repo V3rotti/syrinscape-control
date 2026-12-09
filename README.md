@@ -8,7 +8,7 @@ This is a fork of [Syrinscape Controller](https://github.com/MetaMorphic-Digital
 - **Moods for [Exalted Scenes](https://foundryvtt.com/packages/exalted-scenes):** broadcasting an Exalted Scene starts its moods.
 - **Combat music:** combat starts its own moods, and ending combat brings the scene's music back.
 - **Smooth scene changes:** only the moods that don't belong to the new scene stop.
-- **Link manager:** see every link in one place, auto-link Exalted Scenes by name, and export or import your links as a backup.
+- **Link manager:** see every link in one place, link many scenes to moods at once with bulk link, and export or import your links as a backup.
 - **Bug fixes and quality of life:** toggling hotbar macros, a search field in the browser, fewer console errors, and lighter loading for players.
 
 Everything runs in the browser. You don't need to install any extra software.
@@ -90,7 +90,7 @@ When Exalted Scenes is active, its GM live dock gets two buttons:
 
 The dialog also lists your other linked scenes. Tick a scene and save to remove its link.
 
-If you have many Exalted Scenes, use **Auto-link by name** in the link manager instead of linking them one by one.
+If you have many Exalted Scenes, use **Bulk link** in the link manager instead of linking them one by one.
 
 ## Combat music
 
@@ -107,7 +107,7 @@ If no combat moods are set, combat doesn't change the music. You can turn the wh
 
 Open it from Configure Settings → Syrinscape Controller → **Mood links → Manage mood links**, or from the list button in the Exalted Scenes dock. It shows:
 
-- **Auto-link by name:** suggests a mood for every Exalted Scene that has no link yet, by comparing the names. "Crowe and Sons Smithy" finds "05 Crowe and Sons Smithy", and "Main Street at Night" finds "03 Village - Streets (Night)". Good matches are ticked already. Check the list, change a mood in its dropdown where needed, untick rows you don't want, and click "Link ticked scenes". Naming your moods after your scenes makes this work best.
+- **Bulk link:** lists every Exalted Scene and Foundry scene with its current mood. Filter by name or show only scenes without a link, tick the scenes, choose a mood (grouped by soundset), and click "Link ticked". Repeat for the next group, then click "Save links". "Remove link from ticked" clears links the same way.
 - **Export / Import:** saves all links as a JSON file, including Exalted Scene links, Foundry scene links, default combat moods and the soundset filter. Import adds the links from such a file, and imported links replace existing ones for the same scene. Use it as a backup, or to bring your links into another world.
 - **Default combat moods:** pick them and click "Save combat moods".
 - **Exalted Scenes:** every linked Exalted Scene, with ✎ (edit without broadcasting) and 🗑 (remove).
@@ -160,7 +160,7 @@ syrinscapeControl.scenes.playLinkedMoods(["m:1234567", "m:2345678"]);
 // Windows
 syrinscapeControl.scenes.openManager();
 syrinscapeControl.scenes.openExaltedLinkDialog();
-syrinscapeControl.scenes.openAutoLinkDialog();
+syrinscapeControl.scenes.openBulkLinkDialog();
 syrinscapeControl.scenes.openSoundsetFilterDialog();
 
 // Backup
@@ -182,7 +182,7 @@ The module also fires the hook `syrinscapeControl.soundDataReady` when the GM's 
 
 **The Exalted Scenes button says no scene was broadcast.** The module only knows about broadcasts since the last reload. Broadcast the scene again, then click the button.
 
-**Auto-link finds no Exalted Scenes.** Exalted Scenes doesn't publish an API, so the module looks for scenes in its stored data. If that fails, run `syrinscapeControl.scenes.debugExaltedStorage()` in the console (F12) and [open an issue](https://github.com/V3rotti/syrinscape-control/issues) with a screenshot of the output.
+**Bulk link shows no Exalted Scenes.** Exalted Scenes doesn't publish an API, so the module looks for scenes in its stored data. If that fails, run `syrinscapeControl.scenes.debugExaltedStorage()` in the console (F12) and [open an issue](https://github.com/V3rotti/syrinscape-control/issues) with a screenshot of the output.
 
 **Exalted Scene links stopped working after an Exalted Scenes update.** Turn on **Log Exalted Scenes broadcasts**, broadcast a scene, and include the logged payload in an issue.
 
