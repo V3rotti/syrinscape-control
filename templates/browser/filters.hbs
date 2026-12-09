@@ -1,5 +1,11 @@
 <section>
   <fieldset class="scrollable">
+    <div class="form-group">
+      <label>{{localize "SYRINSCAPE.FILTERS.FIELDS.search.label"}}</label>
+      <div class="form-fields">
+        <input type="search" name="search" value="{{search}}" placeholder="{{localize "SYRINSCAPE.FILTERS.FIELDS.search.placeholder"}}">
+      </div>
+    </div>
     {{#with filters}}
     {{formGroup product.field value=product.value list=product.options}}
     {{formGroup soundset.field value=soundset.value list=soundset.options}}

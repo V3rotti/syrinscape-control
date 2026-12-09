@@ -56,9 +56,9 @@ export default class SoundManager {
 
     const requestOptions = this.requestOptions;
 
-    requestOptions.mode = "cors";
-
     if (!requestOptions) throw new Error("Syrinscape Controller | You need to successfully initialize syrinscape.config first.");
+
+    requestOptions.mode = "cors";
 
     const url = "https://syrinscape.com/account/remote-control-links/";
 

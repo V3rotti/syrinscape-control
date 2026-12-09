@@ -1,0 +1,446 @@
+import { moduleId } from "./constants.mjs";
+
+/**
+ * Link Syrinscape moods to Foundry scenes and to Exalted Scenes, so that
+ * activating or broadcasting a scene starts its moods.
+ */
+
+/** The hook Exalted Scenes fires when the GM broadcasts a scene to the players. */
+const EXALTED_BROADCAST_HOOK = "exalted-scenes.sceneBroadcast";
+
+/** The world setting that stores Exalted Scene to mood links. */
+const EXALTED_SETTING = "exaltedSceneMoods";
+
+/**
+ * The payload of the most recent Exalted Scenes broadcast.
+ * @type {object|null}
+ */
+let lastExaltedBroadcast = null;
+
+/* -------------------------------------------------- */
+/*   Helpers                                          */
+/* -------------------------------------------------- */
+
+/**
+ * Normalize a stored list of moods into an array of `m:<id>` strings.
+ * @param {string|string[]|undefined} value   Comma separated string or array.
+ * @returns {string[]}
+ */
+export function parseMoodIds(value) {
+  if (!value) return [];
+  const list = Array.isArray(value) ? value : String(value).split(",");
+  const ids = list.map(v => String(v).trim()).filter(Boolean).map(v => {
+    const id = v.replace(/^m:/, "");
+    return /^\d+$/.test(id) ? `m:${id}` : null;
+  }).filter(Boolean);
+  return [...new Set(ids)];
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * The moods known from the cached Syrinscape data, as picker options.
+ * @returns {{value: string, label: string}[]}
+ */
+export function moodOptions() {
+  const data = syrinscapeControl.storage?.soundData;
+  if (!data) return [];
+  const soundSets = syrinscapeControl.storage.soundSets;
+  const options = data.getByType("mood").map(mood => {
+    const soundset = soundSets?.getName(mood.soundset)?.fullName ?? mood.soundset;
+    return { value: mood.id, label: soundset ? `${mood.name} (${soundset})` : mood.name };
+  });
+
+  // Labels must be unique, because the picker maps a typed label back to an id.
+  const counts = new Map();
+  for (const o of options) counts.set(o.label, (counts.get(o.label) ?? 0) + 1);
+  for (const o of options) if (counts.get(o.label) > 1) o.label = `${o.label} [${o.value}]`;
+
+  return options.sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * A human-readable label for a mood id.
+ * @param {string} id   The mood id (`m:<id>`).
+ * @returns {string}
+ */
+function moodLabel(id) {
+  const mood = syrinscapeControl.storage?.soundData?.get(id);
+  return mood?.name ?? id;
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Play a set of linked moods.
+ * Only the active GM sends the commands; Syrinscape plays them for everyone in the session.
+ * @param {string[]} ids                    Mood ids.
+ * @param {object} [options]
+ * @param {boolean} [options.stopOthers]    Stop everything else that is playing first.
+ * @returns {Promise<boolean>}              Whether anything was started.
+ */
+export async function playLinkedMoods(ids, { stopOthers = true } = {}) {
+  if (!game.user?.isActiveGM) return false;
+  ids = parseMoodIds(ids);
+  if (!ids.length) return false;
+
+  // Don't restart moods that already play, e.g. when a scene is shown a second time.
+  const storage = syrinscapeControl.storage;
+  if (ids.every(id => storage?.isPlaying(id))) return false;
+
+  if (stopOthers) {
+    try {
+      await syrinscapeControl.utils.stopAll();
+    } catch (err) {
+      console.warn("Syrinscape Controller | Could not stop playing sounds.", err);
+    }
+  }
+  for (const id of ids) await syrinscapeControl.utils.playMood(id);
+  return true;
+}
+
+/* -------------------------------------------------- */
+/*   Mood picker element                              */
+/* -------------------------------------------------- */
+
+/**
+ * A small form control to pick moods by name. Stores the ids in a hidden input
+ * as a comma separated list, so it works in any form.
+ */
+export class MoodPickerElement extends HTMLElement {
+  static tagName = "syrinscape-mood-picker";
+
+  /** @type {HTMLInputElement} */
+  #hidden;
+
+  /** @type {HTMLUListElement} */
+  #chips;
+
+  /** @type {Map<string, string>} */
+  #byLabel = new Map();
+
+  /** @type {Map<string, string>} */
+  #byId = new Map();
+
+  /* -------------------------------------------------- */
+
+  /**
+   * Build the control once it is added to the page.
+   */
+  connectedCallback() {
+    if (this.#hidden) return;
+
+    const options = moodOptions();
+    for (const { value, label } of options) {
+      this.#byLabel.set(label.toLowerCase(), value);
+      this.#byId.set(value, label);
+    }
+
+    this.#hidden = document.createElement("input");
+    this.#hidden.type = "hidden";
+    this.#hidden.name = this.getAttribute("name");
+    this.#hidden.value = parseMoodIds(this.getAttribute("value")).join(",");
+
+    this.#chips = document.createElement("ul");
+    this.#chips.className = "syrinscape-mood-chips";
+
+    const listId = `syrinscape-moods-${foundry.utils.randomID()}`;
+    const datalist = document.createElement("datalist");
+    datalist.id = listId;
+    for (const { label } of options) {
+      const option = document.createElement("option");
+      option.value = label;
+      datalist.append(option);
+    }
+
+    const input = document.createElement("input");
+    input.type = "text";
+    input.setAttribute("list", listId);
+    input.placeholder = game.i18n.localize(options.length
+      ? "SYRINSCAPE.SceneMoods.PickerPlaceholder"
+      : "SYRINSCAPE.SceneMoods.PickerNoData");
+
+    const add = () => {
+      const text = input.value.trim();
+      if (!text) return;
+      const id = this.#byLabel.get(text.toLowerCase()) ?? parseMoodIds(text)[0];
+      if (!id) {
+        ui.notifications.warn(game.i18n.format("SYRINSCAPE.SceneMoods.UnknownMood", { value: text }));
+        return;
+      }
+      input.value = "";
+      this.#setIds([...this.ids, id]);
+    };
+    input.addEventListener("change", add);
+    input.addEventListener("keydown", event => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      event.stopPropagation();
+      add();
+    });
+
+    this.append(this.#chips, input, datalist, this.#hidden);
+    this.#renderChips();
+  }
+
+  /* -------------------------------------------------- */
+
+  /**
+   * The selected mood ids.
+   * @type {string[]}
+   */
+  get ids() {
+    return parseMoodIds(this.#hidden?.value);
+  }
+
+  /* -------------------------------------------------- */
+
+  /**
+   * Replace the selection.
+   * @param {string[]} ids
+   */
+  #setIds(ids) {
+    this.#hidden.value = parseMoodIds(ids).join(",");
+    this.#renderChips();
+    this.#hidden.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  /* -------------------------------------------------- */
+
+  /**
+   * Show the selected moods as removable chips.
+   */
+  #renderChips() {
+    this.#chips.replaceChildren();
+    for (const id of this.ids) {
+      const li = document.createElement("li");
+      const span = document.createElement("span");
+      span.textContent = this.#byId.get(id) ?? moodLabel(id);
+      const remove = document.createElement("a");
+      remove.className = "fa-solid fa-xmark";
+      remove.dataset.tooltip = "SYRINSCAPE.SceneMoods.Remove";
+      remove.addEventListener("click", () => this.#setIds(this.ids.filter(i => i !== id)));
+      li.append(span, remove);
+      this.#chips.append(li);
+    }
+  }
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Build the HTML for a picker plus the "stop other sounds" checkbox.
+ * @param {string} prefix         Form field name prefix.
+ * @param {object} data
+ * @param {string[]} data.moods
+ * @param {boolean} data.stopOthers
+ * @returns {string}
+ */
+function pickerFields(prefix, { moods = [], stopOthers = true } = {}) {
+  const i18n = key => game.i18n.localize(`SYRINSCAPE.SceneMoods.${key}`);
+  return `
+    <div class="form-group stacked">
+      <label>${i18n("MoodsLabel")}</label>
+      <syrinscape-mood-picker name="${prefix}moods" value="${parseMoodIds(moods).join(",")}"></syrinscape-mood-picker>
+      <p class="hint">${i18n("MoodsHint")}</p>
+    </div>
+    <div class="form-group">
+      <label>${i18n("StopOthersLabel")}</label>
+      <div class="form-fields">
+        <input type="checkbox" name="${prefix}stopOthers" ${stopOthers ? "checked" : ""}>
+      </div>
+      <p class="hint">${i18n("StopOthersHint")}</p>
+    </div>`;
+}
+
+/* -------------------------------------------------- */
+/*   Foundry scenes                                   */
+/* -------------------------------------------------- */
+
+/**
+ * Add the Syrinscape section to the scene configuration.
+ * @param {foundry.applications.api.ApplicationV2} app
+ * @param {HTMLElement} html
+ */
+function onRenderSceneConfig(app, html) {
+  if (!game.user.isGM) return;
+  if (html.querySelector("fieldset.syrinscape-scene-moods")) return;
+
+  const target = html.querySelector(".tab[data-tab=ambience]")
+    ?? html.querySelector(".tab[data-tab=basics]")
+    ?? html.querySelector(".window-content")
+    ?? html;
+
+  const scene = app.document;
+  const flags = scene.flags?.[moduleId] ?? {};
+  const fieldset = document.createElement("fieldset");
+  fieldset.className = "syrinscape-scene-moods";
+  fieldset.innerHTML = `<legend>Syrinscape</legend>${pickerFields(`flags.${moduleId}.`, {
+    moods: flags.moods,
+    stopOthers: flags.stopOthers ?? true,
+  })}`;
+  target.append(fieldset);
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Start a scene's moods when it becomes the active scene.
+ * @param {Scene} scene
+ * @param {object} changed
+ */
+function onUpdateScene(scene, changed) {
+  if (!game.user.isActiveGM || (changed.active !== true)) return;
+  const flags = scene.flags?.[moduleId];
+  if (!flags?.moods) return;
+  playLinkedMoods(flags.moods, { stopOthers: flags.stopOthers ?? true });
+}
+
+/* -------------------------------------------------- */
+/*   Exalted Scenes                                   */
+/* -------------------------------------------------- */
+
+/**
+ * Work out a stable key and a label for an Exalted Scenes broadcast payload.
+ * Exalted Scenes has no public API docs, so several shapes are tried.
+ * @param {object} payload
+ * @returns {{key: string|null, name: string}}
+ */
+export function exaltedSceneInfo(payload) {
+  const p = payload ?? {};
+  const scene = p.scene ?? p.sceneData ?? p.data?.scene ?? p.state?.scene ?? null;
+  const key = p.sceneId ?? p.exaltedSceneId ?? scene?.id ?? scene?._id ?? p.state?.sceneId
+    ?? p.data?.sceneId ?? p.id ?? p._id ?? null;
+  const name = scene?.name ?? scene?.title ?? p.sceneName ?? p.name ?? p.title ?? (key ? String(key) : "");
+  return { key: key ? String(key) : (name || null), name };
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * React to an Exalted Scenes broadcast.
+ * @param {object} payload
+ */
+function onExaltedBroadcast(payload) {
+  lastExaltedBroadcast = payload;
+  if (CONFIG.debug.audio || game.settings.get(moduleId, "debugExalted")) {
+    console.log("Syrinscape Controller | Exalted Scenes broadcast payload:", payload);
+  }
+  if (!game.user.isActiveGM) return;
+
+  const { key } = exaltedSceneInfo(payload);
+  if (!key) return;
+  const link = game.settings.get(moduleId, EXALTED_SETTING)[key];
+  if (!link?.moods?.length) return;
+  playLinkedMoods(link.moods, { stopOthers: link.stopOthers ?? true });
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Add a button to the Exalted Scenes live dock to link the live scene to moods.
+ * @param {foundry.applications.api.ApplicationV2} app
+ * @param {HTMLElement} html
+ */
+function onRenderExaltedDock(app, html) {
+  if (!game.user.isGM || html.querySelector(".syrinscape-exalted-link")) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "syrinscape-exalted-link";
+  button.innerHTML = `<i class="fa-solid fa-music" inert></i> <span>${game.i18n.localize("SYRINSCAPE.SceneMoods.ExaltedButton")}</span>`;
+  button.addEventListener("click", () => openExaltedLinkDialog());
+  html.prepend(button);
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Open a dialog to link the live Exalted Scene to moods and to manage existing links.
+ * @returns {Promise<void>}
+ */
+export async function openExaltedLinkDialog() {
+  const i18n = key => game.i18n.localize(`SYRINSCAPE.SceneMoods.${key}`);
+  const links = foundry.utils.deepClone(game.settings.get(moduleId, EXALTED_SETTING));
+  const { key, name } = exaltedSceneInfo(lastExaltedBroadcast);
+  const esc = foundry.utils.escapeHTML ?? (s => s);
+
+  let content = "";
+  if (key) {
+    content += `<p>${i18n("ExaltedLive")}: <strong>${esc(name)}</strong></p>`;
+    content += pickerFields("", links[key] ?? {});
+  } else {
+    content += `<p class="hint">${i18n("ExaltedNoLive")}</p>`;
+  }
+
+  const others = Object.entries(links).filter(([k, v]) => (k !== key) && v?.moods?.length);
+  if (others.length) {
+    content += `<h4>${i18n("ExaltedExisting")}</h4><ul class="syrinscape-exalted-links">`;
+    for (const [i, [k, v]] of others.entries()) {
+      const moods = v.moods.map(m => esc(moodLabel(m))).join(", ");
+      content += `<li><label><input type="checkbox" name="remove_${i}">
+        <strong>${esc(v.name || k)}</strong>: ${moods}</label></li>`;
+    }
+    content += `</ul><p class="hint">${i18n("ExaltedRemoveHint")}</p>`;
+  }
+
+  const result = await foundry.applications.api.DialogV2.prompt({
+    window: { title: "SYRINSCAPE.SceneMoods.ExaltedTitle" },
+    position: { width: 520 },
+    content,
+    ok: {
+      label: "SYRINSCAPE.SceneMoods.Save",
+      callback: (event, button) => new foundry.applications.ux.FormDataExtended(button.form).object,
+    },
+    rejectClose: false,
+  });
+  if (!result) return;
+
+  if (key) {
+    const moods = parseMoodIds(result.moods);
+    if (moods.length) links[key] = { name, moods, stopOthers: !!result.stopOthers };
+    else delete links[key];
+  }
+  for (const [i, [k]] of others.entries()) {
+    if (result[`remove_${i}`]) delete links[k];
+  }
+
+  await game.settings.set(moduleId, EXALTED_SETTING, links);
+  ui.notifications.info("SYRINSCAPE.SceneMoods.Saved", { localize: true });
+}
+
+/* -------------------------------------------------- */
+/*   Registration                                     */
+/* -------------------------------------------------- */
+
+/**
+ * Register settings, the picker element and the hooks.
+ */
+export function registerSceneMoods() {
+  if (!window.customElements.get(MoodPickerElement.tagName)) {
+    window.customElements.define(MoodPickerElement.tagName, MoodPickerElement);
+  }
+
+  Hooks.once("init", () => {
+    game.settings.register(moduleId, EXALTED_SETTING, {
+      type: new foundry.data.fields.ObjectField(),
+      scope: "world",
+      config: false,
+      default: {},
+    });
+    game.settings.register(moduleId, "debugExalted", {
+      name: "SYRINSCAPE.SceneMoods.DebugName",
+      hint: "SYRINSCAPE.SceneMoods.DebugHint",
+      type: new foundry.data.fields.BooleanField(),
+      scope: "client",
+      config: true,
+      default: false,
+    });
+  });
+
+  Hooks.on("renderSceneConfig", onRenderSceneConfig);
+  Hooks.on("updateScene", onUpdateScene);
+  Hooks.on(EXALTED_BROADCAST_HOOK, onExaltedBroadcast);
+  Hooks.on("renderExaltedScenesGMLiveDock", onRenderExaltedDock);
+}

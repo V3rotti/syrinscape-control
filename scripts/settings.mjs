@@ -23,7 +23,7 @@ export default class SyrinscapeSettingsHandler {
         type: new StringField(),
         scope: "world",
         config: false,
-        onChange: (value) => syrinscape.config.sessionid = value,
+        onChange: (value) => syrinscape.config.sessionId = value,
       },
 
       bulkData: {

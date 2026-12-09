@@ -196,6 +196,15 @@ export default class SyrinscapeBrowser extends HandlebarsApplicationMixin(Applic
       parentClassHooks: false,
     });
     this.#initializeDragDrop();
+
+    // Filter as you type, not only when the search field loses focus.
+    const search = this.element.querySelector("input[name=search]");
+    if (search && !search.dataset.liveSearch) {
+      search.dataset.liveSearch = "true";
+      search.addEventListener("input", event => {
+        event.currentTarget.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    }
   }
 
   /* -------------------------------------------------- */
@@ -276,7 +285,7 @@ export default class SyrinscapeBrowser extends HandlebarsApplicationMixin(Applic
       filters[k] = { value, options, field };
     }
 
-    Object.assign(context, { filters });
+    Object.assign(context, { filters, search: this.#filterModel.search });
   }
 
   /* -------------------------------------------------- */

@@ -36,3 +36,23 @@ To reduce clutter, all macros created this way are stored in an automatically ge
 A tool is added to the AmbientSound canvas layer in left-side controls. This takes you to the Syrinscape website for direct customization.
 
 ![image](/assets/website.png)
+
+## Additions in this fork
+
+### Moods for scenes
+
+Open a scene's configuration. Its Ambience tab has a **Syrinscape** section where you pick one or more moods by name. When you activate the scene, those moods start. With "Stop other sounds first" ticked, everything else stops before they start. Moods that already play are not restarted.
+
+### Moods for Exalted Scenes
+
+If [Exalted Scenes](https://foundryvtt.com/packages/exalted-scenes) is active, its GM live dock gets a **Syrinscape mood** button. Broadcast a scene, click the button, pick the moods and save. From then on, broadcasting that scene starts its moods. The same window lists your other links so you can remove them.
+
+From a macro: `syrinscapeControl.scenes.openExaltedLinkDialog()`.
+
+### Smaller fixes
+
+- Hotbar macros now toggle: a second click stops the sound.
+- The browser has a search field for names and soundsets.
+- Switching moods updates the play/stop icons in the browser.
+- Player clients no longer throw errors when a one-shot ends.
+- The session id now syncs to player clients when it changes.

@@ -53,6 +53,10 @@
         },
         "subtype": {
           "label": "Subtype"
+        },
+        "search": {
+          "label": "Search",
+          "placeholder": "Name or soundset"
         }
       },
       "OPTIONS": {
@@ -96,6 +100,26 @@
     "BulkDataRequest": {
       "Progress": "Downloading bulk data from Syrinscape...",
       "Success": "Successfully updated Syrinscape data."
+    },
+    "SceneMoods": {
+      "MoodsLabel": "Moods to play",
+      "MoodsHint": "Type a mood or soundset name and pick it from the list. Fetch the data in the Syrinscape Browser first.",
+      "PickerPlaceholder": "Type to search moods…",
+      "PickerNoData": "No Syrinscape data yet. Open the Syrinscape Browser and refresh the listing.",
+      "UnknownMood": "\"{value}\" is not a known mood.",
+      "Remove": "Remove",
+      "StopOthersLabel": "Stop other sounds first",
+      "StopOthersHint": "Stops everything that plays before the moods start.",
+      "ExaltedButton": "Syrinscape mood",
+      "ExaltedTitle": "Syrinscape moods for Exalted Scenes",
+      "ExaltedLive": "Live scene",
+      "ExaltedNoLive": "No Exalted Scene was broadcast since the last reload. Show a scene to the players, then open this again to link it.",
+      "ExaltedExisting": "Other linked scenes",
+      "ExaltedRemoveHint": "Tick a scene to remove its link.",
+      "Save": "Save",
+      "Saved": "Syrinscape mood links saved.",
+      "DebugName": "Log Exalted Scenes broadcasts",
+      "DebugHint": "Writes what Exalted Scenes sends to the browser console. Only needed for troubleshooting."
     }
   }
 }
