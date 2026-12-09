@@ -11,6 +11,9 @@ const EXALTED_BROADCAST_HOOK = "exalted-scenes.sceneBroadcast";
 /** The world setting that stores Exalted Scene to mood links. */
 const EXALTED_SETTING = "exaltedSceneMoods";
 
+/** The world setting that limits the mood picker to some soundsets. */
+const SOUNDSET_SETTING = "pickerSoundsets";
+
 /**
  * The payload of the most recent Exalted Scenes broadcast.
  * @type {object|null}
@@ -46,7 +49,9 @@ export function moodOptions() {
   const data = syrinscapeControl.storage?.soundData;
   if (!data) return [];
   const soundSets = syrinscapeControl.storage.soundSets;
-  const options = data.getByType("mood").map(mood => {
+  const allowed = new Set(game.settings.get(moduleId, SOUNDSET_SETTING) ?? []);
+  const moods = data.getByType("mood").filter(mood => !allowed.size || allowed.has(mood.soundset));
+  const options = moods.map(mood => {
     const soundset = soundSets?.getName(mood.soundset)?.fullName ?? mood.soundset;
     return { value: mood.id, label: soundset ? `${mood.name} (${soundset})` : mood.name };
   });
@@ -243,7 +248,7 @@ function pickerFields(prefix, { moods = [], stopOthers = true } = {}) {
   return `
     <div class="form-group stacked">
       <label>${i18n("MoodsLabel")}</label>
-      <syrinscape-mood-picker name="${prefix}moods" value="${parseMoodIds(moods).join(",")}"></syrinscape-mood-picker>
+      <div class="syrinscape-picker-slot"></div>
       <p class="hint">${i18n("MoodsHint")}</p>
     </div>
     <div class="form-group">
@@ -253,6 +258,22 @@ function pickerFields(prefix, { moods = [], stopOthers = true } = {}) {
       </div>
       <p class="hint">${i18n("StopOthersHint")}</p>
     </div>`;
+}
+
+/**
+ * Put a mood picker into the slot that {@link pickerFields} left in the markup.
+ * The picker is created in code because dialog content is sanitized, which strips unknown tags.
+ * @param {HTMLElement} root      The element that holds the slot.
+ * @param {string} name           Form field name for the mood ids.
+ * @param {string[]} moods        Selected mood ids.
+ */
+function mountPicker(root, name, moods) {
+  const slot = root?.querySelector(".syrinscape-picker-slot");
+  if (!slot) return;
+  const picker = document.createElement(MoodPickerElement.tagName);
+  picker.setAttribute("name", name);
+  picker.setAttribute("value", parseMoodIds(moods).join(","));
+  slot.replaceWith(picker);
 }
 
 /* -------------------------------------------------- */
@@ -282,6 +303,7 @@ function onRenderSceneConfig(app, html) {
     stopOthers: flags.stopOthers ?? true,
   })}`;
   target.append(fieldset);
+  mountPicker(fieldset, `flags.${moduleId}.moods`, flags.moods);
 }
 
 /* -------------------------------------------------- */
@@ -394,6 +416,10 @@ export async function openExaltedLinkDialog() {
       callback: (event, button) => new foundry.applications.ux.FormDataExtended(button.form).object,
     },
     rejectClose: false,
+    render: (event, dialog) => {
+      const element = dialog?.element ?? event?.target?.element;
+      if (key) mountPicker(element, "moods", links[key]?.moods ?? []);
+    },
   });
   if (!result) return;
 
@@ -408,6 +434,78 @@ export async function openExaltedLinkDialog() {
 
   await game.settings.set(moduleId, EXALTED_SETTING, links);
   ui.notifications.info("SYRINSCAPE.SceneMoods.Saved", { localize: true });
+}
+
+/* -------------------------------------------------- */
+/*   Soundset filter                                  */
+/* -------------------------------------------------- */
+
+/**
+ * Let the GM choose which soundsets the mood picker offers, such as the soundsets of one Syrinscape campaign.
+ * @returns {Promise<void>}
+ */
+export async function openSoundsetFilterDialog() {
+  const i18n = key => game.i18n.localize(`SYRINSCAPE.SceneMoods.${key}`);
+  const esc = foundry.utils.escapeHTML ?? (s => s);
+  const data = syrinscapeControl.storage?.soundData;
+  if (!data) {
+    ui.notifications.warn("SYRINSCAPE.SceneMoods.PickerNoData", { localize: true });
+    return;
+  }
+
+  const selected = new Set(game.settings.get(moduleId, SOUNDSET_SETTING) ?? []);
+  const soundSets = syrinscapeControl.storage.soundSets;
+  const names = new Set(data.getByType("mood").map(m => m.soundset).filter(Boolean));
+  const entries = [...names].map(name => ({ name, label: soundSets?.getName(name)?.fullName ?? name }))
+    .sort((a, b) => (selected.has(b.name) - selected.has(a.name)) || a.label.localeCompare(b.label));
+
+  let content = `<p class="hint">${i18n("SoundsetHint")}</p>
+    <input type="search" class="syrinscape-soundset-search" placeholder="${i18n("SoundsetSearch")}">
+    <div class="syrinscape-soundset-list">`;
+  for (const [i, { name, label }] of entries.entries()) {
+    content += `<label class="syrinscape-soundset" data-label="${esc(label.toLowerCase())}">
+      <input type="checkbox" name="set_${i}" ${selected.has(name) ? "checked" : ""}> ${esc(label)}</label>`;
+  }
+  content += "</div>";
+
+  const result = await foundry.applications.api.DialogV2.prompt({
+    window: { title: "SYRINSCAPE.SceneMoods.SoundsetTitle" },
+    position: { width: 480, height: 640 },
+    content,
+    ok: {
+      label: "SYRINSCAPE.SceneMoods.Save",
+      callback: (event, button) => new foundry.applications.ux.FormDataExtended(button.form).object,
+    },
+    rejectClose: false,
+    render: (event, dialog) => {
+      const element = dialog?.element ?? event?.target?.element;
+      const search = element?.querySelector(".syrinscape-soundset-search");
+      search?.addEventListener("input", () => {
+        const q = search.value.trim().toLowerCase();
+        for (const label of element.querySelectorAll(".syrinscape-soundset")) {
+          label.hidden = !!q && !label.textContent.toLowerCase().includes(q);
+        }
+      });
+    },
+  });
+  if (!result) return;
+
+  const chosen = entries.filter((e, i) => result[`set_${i}`]).map(e => e.name);
+  await game.settings.set(moduleId, SOUNDSET_SETTING, chosen);
+  ui.notifications.info(game.i18n.format("SYRINSCAPE.SceneMoods.SoundsetSaved", { count: chosen.length }));
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Settings menu entry that opens the soundset filter dialog.
+ */
+class SoundsetFilterMenu extends foundry.applications.api.ApplicationV2 {
+  /** @inheritdoc */
+  async render() {
+    openSoundsetFilterDialog();
+    return this;
+  }
 }
 
 /* -------------------------------------------------- */
@@ -428,6 +526,20 @@ export function registerSceneMoods() {
       scope: "world",
       config: false,
       default: {},
+    });
+    game.settings.register(moduleId, SOUNDSET_SETTING, {
+      type: new foundry.data.fields.ArrayField(new foundry.data.fields.StringField()),
+      scope: "world",
+      config: false,
+      default: [],
+    });
+    game.settings.registerMenu(moduleId, "pickerSoundsetsMenu", {
+      name: "SYRINSCAPE.SceneMoods.SoundsetMenuName",
+      label: "SYRINSCAPE.SceneMoods.SoundsetMenuLabel",
+      hint: "SYRINSCAPE.SceneMoods.SoundsetMenuHint",
+      icon: "fa-solid fa-filter",
+      type: SoundsetFilterMenu,
+      restricted: true,
     });
     game.settings.register(moduleId, "debugExalted", {
       name: "SYRINSCAPE.SceneMoods.DebugName",

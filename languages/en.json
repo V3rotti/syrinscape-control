@@ -119,7 +119,14 @@
       "Save": "Save",
       "Saved": "Syrinscape mood links saved.",
       "DebugName": "Log Exalted Scenes broadcasts",
-      "DebugHint": "Writes what Exalted Scenes sends to the browser console. Only needed for troubleshooting."
+      "DebugHint": "Writes what Exalted Scenes sends to the browser console. Only needed for troubleshooting.",
+      "SoundsetTitle": "Soundsets for the mood picker",
+      "SoundsetHint": "Tick the soundsets whose moods the picker should offer, for example the soundsets of your Syrinscape campaign. Tick none to offer all moods.",
+      "SoundsetSearch": "Filter soundsets…",
+      "SoundsetSaved": "The mood picker now offers moods from {count} soundsets (0 means all).",
+      "SoundsetMenuName": "Mood picker soundsets",
+      "SoundsetMenuLabel": "Choose soundsets",
+      "SoundsetMenuHint": "Limit the mood picker for scenes and Exalted Scenes to the soundsets you use."
     }
   }
 }

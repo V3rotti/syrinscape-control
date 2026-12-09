@@ -29,6 +29,7 @@ globalThis.syrinscapeControl = {
     openExaltedLinkDialog: sceneMoods.openExaltedLinkDialog,
     playLinkedMoods: sceneMoods.playLinkedMoods,
     moodOptions: sceneMoods.moodOptions,
+    openSoundsetFilterDialog: sceneMoods.openSoundsetFilterDialog,
   },
 };
 
