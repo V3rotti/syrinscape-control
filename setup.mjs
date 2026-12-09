@@ -8,6 +8,7 @@ import { moduleId } from "./scripts/constants.mjs";
 import * as hooks from "./scripts/hooks.mjs";
 import * as utils from "./scripts/api.mjs";
 import * as fields from "./scripts/fields.mjs";
+import * as sceneMoods from "./scripts/scene-moods.mjs";
 
 window.customElements.define(fields.HTMLStringTagsListElement.tagName, fields.HTMLStringTagsListElement);
 
@@ -24,7 +25,14 @@ globalThis.syrinscapeControl = {
   /** @type {SyrinscapeStorage} */
   storage: null,
   utils: utils,
+  scenes: {
+    openExaltedLinkDialog: sceneMoods.openExaltedLinkDialog,
+    playLinkedMoods: sceneMoods.playLinkedMoods,
+    moodOptions: sceneMoods.moodOptions,
+  },
 };
+
+sceneMoods.registerSceneMoods();
 
 /* -------------------------------------------------- */
 

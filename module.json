@@ -6,6 +6,9 @@
     {
       "name": "Zhell",
       "discord": "zhell9201"
+    },
+    {
+      "name": "V3rotti"
     }
   ],
   "compatibility": {
@@ -41,7 +44,8 @@
       ]
     }
   },
-  "url": "https://github.com/MetaMorphic-Digital/syrinscape-control",
-  "manifest": "https://github.com/MetaMorphic-Digital/syrinscape-control/releases/latest/download/module.json",
-  "download": "AUTOMATIC"
+  "url": "https://github.com/V3rotti/syrinscape-control",
+  "manifest": "https://github.com/V3rotti/syrinscape-control/releases/latest/download/module.json",
+  "download": "AUTOMATIC",
+  "bugs": "https://github.com/V3rotti/syrinscape-control/issues"
 }

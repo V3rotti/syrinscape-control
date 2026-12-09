@@ -27,6 +27,7 @@ export default class SyrinscapeFilterModel extends foundry.abstract.DataModel {
       status: new syrinscapeControl.data.fields.ListSetField(),
       subcategory: new syrinscapeControl.data.fields.ListSetField(),
       subtype: new syrinscapeControl.data.fields.ListSetField(),
+      search: new StringField({ required: true, blank: true, initial: "" }),
     };
   }
 
@@ -44,6 +45,10 @@ export default class SyrinscapeFilterModel extends foundry.abstract.DataModel {
   toConfiguration() {
     const config = {};
     for (const [k, v] of Object.entries(this)) {
+      if (typeof v === "string") {
+        if (v.trim()) config[k] = v.trim();
+        continue;
+      }
       if (!v.size) continue;
       config[k] = [...v];
     }
@@ -62,6 +67,7 @@ export default class SyrinscapeFilterModel extends foundry.abstract.DataModel {
       status: [],
       subcategory: [],
       subtype: [],
+      search: "",
     });
   }
 

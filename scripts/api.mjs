@@ -129,6 +129,32 @@ export async function stopMood(id) {
 /* -------------------------------------------------- */
 
 /**
+ * Start a mood, or stop it if it is already playing.
+ * @param {number|string} id      The id of the mood.
+ * @returns {Promise<boolean>}    Whether the request was successful.
+ */
+export async function toggleMood(id) {
+  const key = `m:${String(id).replace("m:", "").trim()}`;
+  if (syrinscapeControl.storage?.isPlaying(key)) return stopMood(id);
+  return playMood(id);
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Start an element, or stop it if it is already playing.
+ * @param {number|string} id      The id of the element.
+ * @returns {Promise<boolean>}    Whether the request was successful.
+ */
+export async function toggleElement(id) {
+  const key = `e:${String(id).replace("e:", "").trim()}`;
+  if (syrinscapeControl.storage?.isPlaying(key)) return stopElement(id);
+  return playElement(id);
+}
+
+/* -------------------------------------------------- */
+
+/**
  * Retrieve sounds of a soundset.
  * @param {string} uuid     The uuid of a soundset.
  * @returns {Promise<Collection<number, ElementData>>}    A promise that resolves to a colection of element data.
@@ -207,8 +233,17 @@ export class SyrinCollection extends foundry.utils.Collection {
     const data = new SyrinCollection();
     const source = this.getByType(configuration.type) ?? this;
 
+    const search = (typeof configuration.search === "string") ? configuration.search.trim().toLowerCase() : "";
+    const terms = search ? search.split(/\s+/) : [];
+
     cycle: for (const d of source) {
+      if (terms.length) {
+        const soundsetName = syrinscapeControl.storage?.soundSets?.getName(d.soundset)?.fullName ?? "";
+        const haystack = `${d.name ?? ""} ${d.soundset ?? ""} ${soundsetName}`.toLowerCase();
+        if (!terms.every(t => haystack.includes(t))) continue;
+      }
       for (let [property, v] of Object.entries(configuration)) {
+        if (property === "search") continue;
         switch (property) {
           case "product":
           case "pack":
@@ -300,11 +335,11 @@ export async function createHotbarMacro(name, soundType, soundId) {
 
   switch (soundType) {
     case "mood":
-      command = `syrinscapeControl.utils.playMood(${soundId})`;
+      command = `syrinscapeControl.utils.toggleMood(${soundId})`;
       macroName = `M: ${name}`;
       break;
     default:
-      command = `syrinscapeControl.utils.playElement(${soundId})`;
+      command = `syrinscapeControl.utils.toggleElement(${soundId})`;
       macroName = `E: ${name}`;
       break;
   }
@@ -318,7 +353,7 @@ export async function createHotbarMacro(name, soundType, soundId) {
   });
 
   const macro = game.macros.find(macro => {
-    return (macro.name === name) && (macro.command === command);
+    return (macro.name === macroName) && (macro.command === command);
   }) ?? await getDocumentClass("Macro").create({
     command,
     name: macroName,

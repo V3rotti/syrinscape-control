@@ -216,11 +216,26 @@ export default class SyrinscapeStorage {
         break;
       case "mood":
         // Only one mood at a time
-        this.#playing.delete(this.#playingMoods.first());
+        for (const previous of this.#playingMoods) {
+          if (previous == details.elementId) continue;
+          this.#playing.delete(previous);
+          this._togglePlayIcons(previous, false);
+        }
         this.#playingMoods.clear();
         this.#playingMoods.add(details.elementId);
+        this._togglePlayIcons(details.elementId, true);
         break;
     }
+  }
+
+  /* -------------------------------------------------- */
+
+  /**
+   * Ids of the moods currently tracked as playing.
+   * @type {Array<number|string>}
+   */
+  get playingMoods() {
+    return Array.from(this.#playingMoods);
   }
 
   /* -------------------------------------------------- */
@@ -236,7 +251,9 @@ export default class SyrinscapeStorage {
       case "sample":
         this.#playingSamples.delete(details.elementId);
         // Cancel one shots after they expire
-        if (this.soundData.get(`e:${details.elementId}`)?.sub_type === "oneshot") {
+        // Only the active GM has the sound data and may update playlists.
+        if (!game.user?.isActiveGM) break;
+        if (this.soundData?.get(`e:${details.elementId}`)?.sub_type === "oneshot") {
           for (const list of game.playlists) {
             // Using == because Syrinscape passes back strings
             const matches = list.sounds.filter(s => s.getFlag(moduleId, "soundId") == details.elementId);
@@ -249,7 +266,11 @@ export default class SyrinscapeStorage {
         break;
       case "mood":
         if (details === "ALL") {
+          for (const id of this.#playing.keys()) this._togglePlayIcons(id, false);
+          this.#playing.clear();
           this.#playingMoods.clear();
+          this.#playingElements.clear();
+          this.#playingSamples.clear();
         } else {
           this.#playingMoods.delete(details.elementId);
         }
@@ -266,7 +287,7 @@ export default class SyrinscapeStorage {
    */
   isPlaying(elementId) {
     const id = (typeof elementId === "number") ? elementId : parseInt(elementId.split(":").at(-1));
-    return this.#playing.has(id);
+    return this.#playing.has(id) || this.#playing.has(String(id));
   }
 
   /* -------------------------------------------------- */
