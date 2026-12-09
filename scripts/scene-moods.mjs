@@ -398,7 +398,7 @@ export async function openExaltedLinkDialog() {
 
   const others = Object.entries(links).filter(([k, v]) => (k !== key) && v?.moods?.length);
   if (others.length) {
-    content += `<h4>${i18n("ExaltedExisting")}</h4><ul class="syrinscape-exalted-links">`;
+    content += `<h4>${i18n("ExaltedExisting")} (${others.length})</h4><ul class="syrinscape-exalted-links">`;
     for (const [i, [k, v]] of others.entries()) {
       const moods = v.moods.map(m => esc(moodLabel(m))).join(", ");
       content += `<li><label><input type="checkbox" name="remove_${i}">
