@@ -139,15 +139,34 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
    * @param {string} icon
    * @param {string} title
    * @param {string} body
+   * @param {string} [extra]   Text shown at the right of the header.
    * @returns {string}
    */
-  #section(id, icon, title, body) {
+  #section(id, icon, title, body, extra = "") {
     const collapsed = this.#collapsed.has(id);
     return `<section class="syrinscape-section ${collapsed ? "collapsed" : ""}" data-section="${id}">
-      <h3 data-action="toggleSection"><i class="fa-solid ${icon}" inert></i> ${esc(title)}
-        <i class="fa-solid ${collapsed ? "fa-chevron-down" : "fa-chevron-up"} toggle" inert></i></h3>
+      <header data-action="toggleSection">
+        <i class="fa-solid ${icon} fa-fw" inert></i>
+        <span class="title">${esc(title)}</span>
+        ${extra ? `<span class="extra">${extra}</span>` : ""}
+        <i class="fa-solid fa-chevron-${collapsed ? "down" : "up"} toggle" inert></i>
+      </header>
       <div class="syrinscape-section-body">${body}</div>
     </section>`;
+  }
+
+  /* -------------------------------------------------- */
+
+  /**
+   * The mood names for a list of ids, or a dimmed placeholder.
+   * @param {string[]} ids
+   * @param {string} empty    Localization key of the placeholder.
+   * @returns {string}
+   */
+  static #moodNames(ids, empty) {
+    return ids.length
+      ? ids.map(id => esc(moodLabel(id))).join("<br>")
+      : `<span class="idle">${i18n(empty)}</span>`;
   }
 
   /* -------------------------------------------------- */
@@ -157,20 +176,24 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
    * @returns {string}
    */
   #nowPlayingHTML(context) {
-    const label = context.playing.length
-      ? context.playing.map(id => esc(moodLabel(id))).join("<br>")
-      : `<span class="idle">${i18n("NothingPlaying")}</span>`;
     const volume = context.ownVolume
-      ? `<label class="syrinscape-volume"><i class="fa-solid fa-volume-high" inert></i>
+      ? `<div class="syrinscape-volume">
+          <i class="fa-solid fa-volume-high fa-fw" inert></i>
           <input type="range" name="syrinscapeVolume" min="0" max="1" step="0.05" value="${context.volume}"
-            data-tooltip="${i18n("Volume")}"></label>`
+            aria-label="${i18n("Volume")}">
+        </div>`
       : `<p class="hint">${i18n("VolumeShared")}</p>`;
-    const body = `<div class="syrinscape-now-playing-box">${label}</div>
+    const body = `
+      <div class="syrinscape-card ${context.playing.length ? "active" : ""}">
+        <i class="fa-solid fa-waveform-lines fa-fw lead" inert></i>
+        <div class="syrinscape-now-playing-box">${SyrinscapeSidebar.#moodNames(context.playing, "NothingPlaying")}</div>
+      </div>
       ${volume}
       <div class="syrinscape-buttons">
-        <button type="button" data-action="stopAll"><i class="fa-solid fa-stop" inert></i> ${i18n("StopAll")}</button>
+        <button type="button" data-action="stopAll"><i class="fa-solid fa-stop" inert></i>${i18n("StopAll")}</button>
+        <button type="button" data-action="openBrowser"><i class="fa-solid fa-file-audio" inert></i>${i18n("Browser")}</button>
         <button type="button" data-action="launchPlayer" data-tooltip="${i18n("LaunchPlayerHint")}">
-          <i class="fa-solid fa-tree-palm" inert></i> ${i18n("LaunchPlayer")}</button>
+          <i class="fa-solid fa-tree-palm" inert></i>${i18n("LaunchPlayer")}</button>
       </div>`;
     return this.#section("playing", "fa-music", i18n("NowPlaying"), body);
   }
@@ -183,45 +206,48 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
    */
   #exaltedHTML(context) {
     const { live, liveMoods, playing, links } = context;
-    const moods = ids => ids.length ? ids.map(id => esc(moodLabel(id))).join(", ") : `<span class="idle">${i18n("NoLink")}</span>`;
+    const linkOf = (key, name) => links[key] ?? Object.values(links).find(l => name && (l?.name === name));
 
-    let liveBox;
-    if (live.key) {
-      liveBox = `<div class="syrinscape-live">
-        <div class="name"><i class="fa-solid fa-tower-broadcast" inert></i> ${esc(live.name)}</div>
-        <div class="moods">${moods(liveMoods)}</div>
+    const liveBox = live.key
+      ? `<div class="syrinscape-card live">
+          <i class="fa-solid fa-tower-broadcast fa-fw lead" inert></i>
+          <div class="text">
+            <div class="name">${esc(live.name)}</div>
+            <div class="moods">${SyrinscapeSidebar.#moodNames(liveMoods, "NoLink")}</div>
+          </div>
+        </div>
         <div class="syrinscape-buttons">
           <button type="button" data-action="linkPlaying" ${playing.length ? "" : "disabled"}
-            data-tooltip="${i18n("LinkPlayingHint")}"><i class="fa-solid fa-link" inert></i> ${i18n("LinkPlaying")}</button>
-          <button type="button" data-action="editLive"><i class="fa-solid fa-pen" inert></i> ${i18n("Edit")}</button>
-        </div>
-      </div>`;
-    } else {
-      liveBox = `<p class="hint">${i18n("NoLiveScene")}</p>`;
-    }
+            data-tooltip="${i18n("LinkPlayingHint")}"><i class="fa-solid fa-link" inert></i>${i18n("LinkPlaying")}</button>
+          <button type="button" data-action="editLive"><i class="fa-solid fa-pen" inert></i>${i18n("Edit")}</button>
+        </div>`
+      : `<p class="hint">${i18n("NoLiveScene")}</p>`;
 
     const scenes = findExaltedScenes();
+    let linked = 0;
     const rows = scenes.map(({ key, name }) => {
-      const link = links[key] ?? Object.values(links).find(l => l?.name === name);
-      const ids = link?.moods ?? [];
-      return `<li data-key="${esc(key)}" data-name="${esc(name)}" data-search="${esc(`${name} ${ids.map(moodLabel).join(" ")}`.toLowerCase())}"
-        class="${ids.length ? "linked" : ""}">
-        <a data-action="editScene" class="scene"><span class="name">${esc(name)}</span>
-          <span class="moods">${moods(ids)}</span></a>
-        ${ids.length ? `<a data-action="playScene" data-tooltip="${i18n("PlayLinked")}"><i class="fa-solid fa-play" inert></i></a>` : ""}
+      const ids = linkOf(key, name)?.moods ?? [];
+      if (ids.length) linked++;
+      const search = `${name} ${ids.map(moodLabel).join(" ")}`.toLowerCase();
+      return `<li data-key="${esc(key)}" data-name="${esc(name)}" data-search="${esc(search)}"
+        class="${ids.length ? "linked" : ""} ${key === live.key ? "live" : ""}">
+        <a data-action="editScene" class="scene">
+          <span class="name">${esc(name)}</span>
+          <span class="moods">${ids.length ? ids.map(id => esc(moodLabel(id))).join(", ") : i18n("NoLink")}</span>
+        </a>
+        ${ids.length ? `<a class="play" data-action="playScene" data-tooltip="${i18n("PlayLinked")}"><i class="fa-solid fa-play" inert></i></a>` : ""}
       </li>`;
     }).join("");
-    const linked = scenes.filter(s => (links[s.key] ?? Object.values(links).find(l => l?.name === s.name))?.moods?.length).length;
 
     const body = `${liveBox}
-      <div class="syrinscape-buttons">
-        <button type="button" data-action="bulkLink"><i class="fa-solid fa-layer-group" inert></i> ${i18n("BulkLink")}</button>
-        <button type="button" data-action="manager"><i class="fa-solid fa-list" inert></i> ${i18n("AllLinks")}</button>
+      <div class="syrinscape-toolbar">
+        <input type="search" name="sceneSearch" value="${esc(this.#sceneQuery)}" placeholder="${i18n("SceneSearch")}">
+        <button type="button" class="icon" data-action="bulkLink" data-tooltip="${i18n("BulkLink")}"><i class="fa-solid fa-layer-group" inert></i></button>
+        <button type="button" class="icon" data-action="manager" data-tooltip="${i18n("AllLinks")}"><i class="fa-solid fa-list" inert></i></button>
       </div>
-      <input type="search" name="sceneSearch" value="${esc(this.#sceneQuery)}" placeholder="${i18n("SceneSearch")}">
-      <p class="hint">${game.i18n.format("SYRINSCAPE.Sidebar.SceneCount", { linked, total: scenes.length })}</p>
-      <ul class="syrinscape-es-scenes">${rows}</ul>`;
-    return this.#section("exalted", "fa-film", i18n("Exalted"), body);
+      <ul class="syrinscape-es-scenes syrinscape-list">${rows}</ul>`;
+    const extra = game.i18n.format("SYRINSCAPE.Sidebar.SceneCount", { linked, total: scenes.length });
+    return this.#section("exalted", "fa-film", i18n("Exalted"), body, extra);
   }
 
   /* -------------------------------------------------- */
@@ -233,8 +259,7 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
   #moodsHTML(context) {
     const body = context.hasData
       ? `<input type="search" name="moodSearch" value="${esc(this.#moodQuery)}" placeholder="${i18n("MoodSearch")}">
-        <ul class="syrinscape-mood-list">${this.#moodRowsHTML()}</ul>
-        <button type="button" data-action="openBrowser"><i class="fa-solid fa-file-audio" inert></i> ${i18n("OpenBrowser")}</button>`
+        <ul class="syrinscape-mood-list syrinscape-list">${this.#moodRowsHTML()}</ul>`
       : `<p class="hint">${game.i18n.localize("SYRINSCAPE.SceneMoods.PickerNoData")}</p>`;
     return this.#section("moods", "fa-magnifying-glass", i18n("Moods"), body);
   }
@@ -251,7 +276,8 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
     const rows = all.slice(0, MOOD_LIMIT).map(({ value, label }) => {
       const playing = syrinscapeControl.storage?.isPlaying(value);
       return `<li data-id="${value}" class="${playing ? "playing" : ""}">
-        <a data-action="toggleMood"><i class="fa-solid ${playing ? "fa-stop" : "fa-play"}" inert></i> ${esc(label)}</a></li>`;
+        <a data-action="toggleMood" class="scene"><span class="name">${esc(label)}</span></a>
+        <a class="play" data-action="toggleMood"><i class="fa-solid ${playing ? "fa-stop" : "fa-play"}" inert></i></a></li>`;
     }).join("");
     const more = all.length > MOOD_LIMIT
       ? `<li class="hint">${game.i18n.format("SYRINSCAPE.Sidebar.MoreMoods", { count: all.length - MOOD_LIMIT })}</li>`
@@ -265,9 +291,9 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
    * @returns {string}
    */
   #toolsHTML() {
-    const body = `<div class="syrinscape-buttons stacked">
-      <button type="button" data-action="refresh"><i class="fa-solid fa-rotate" inert></i> ${i18n("Refresh")}</button>
-      <button type="button" data-action="soundsetFilter"><i class="fa-solid fa-filter" inert></i> ${i18n("SoundsetFilter")}</button>
+    const body = `<div class="syrinscape-buttons">
+      <button type="button" data-action="refresh"><i class="fa-solid fa-rotate" inert></i>${i18n("Refresh")}</button>
+      <button type="button" data-action="soundsetFilter"><i class="fa-solid fa-filter" inert></i>${i18n("SoundsetFilter")}</button>
     </div>`;
     return this.#section("tools", "fa-screwdriver-wrench", i18n("Tools"), body);
   }
@@ -284,16 +310,15 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
     const playing = parseMoodIds(syrinscapeControl.storage?.playingMoods ?? []);
     const box = this.element.querySelector(".syrinscape-now-playing-box");
     if (box) {
-      box.innerHTML = playing.length
-        ? playing.map(id => esc(moodLabel(id))).join("<br>")
-        : `<span class="idle">${i18n("NothingPlaying")}</span>`;
+      box.innerHTML = SyrinscapeSidebar.#moodNames(playing, "NothingPlaying");
+      box.closest(".syrinscape-card")?.classList.toggle("active", !!playing.length);
     }
     const linkButton = this.element.querySelector("[data-action=linkPlaying]");
     if (linkButton) linkButton.disabled = !playing.length;
     for (const li of this.element.querySelectorAll(".syrinscape-mood-list li[data-id]")) {
       const on = playing.includes(li.dataset.id);
       li.classList.toggle("playing", on);
-      const icon = li.querySelector("i");
+      const icon = li.querySelector(".play i");
       icon?.classList.toggle("fa-stop", on);
       icon?.classList.toggle("fa-play", !on);
     }
@@ -429,16 +454,35 @@ export function setSyrinscapeVolume(value, { save = true } = {}) {
 function onRenderPlaylistDirectory(app, html) {
   if (!game.settings.get(moduleId, "ownVolume") || html.querySelector(".syrinscape-playlist-volume")) return;
   const ambient = html.querySelector("[name=globalAmbientVolume]");
-  const row = ambient?.closest("li, .form-group, .volume, div");
+  const row = ambient?.closest("li") ?? ambient?.parentElement;
   if (!row) return;
-  const own = document.createElement(row.tagName);
-  own.className = `${row.className} syrinscape-playlist-volume`;
-  own.innerHTML = `<label><i class="fa-solid fa-tree-palm" inert></i> ${i18n("VolumeLabel")}</label>
-    <input type="range" name="syrinscapeVolume" min="0" max="1" step="0.05" value="${game.settings.get(moduleId, "volume")}">`;
+
+  // Copy Foundry's own Environment row, so the label, speaker icon and slider line up with the others.
+  const own = row.cloneNode(true);
+  own.classList.add("syrinscape-playlist-volume");
+  for (const el of [own, ...own.querySelectorAll("*")]) {
+    for (const attr of ["data-action", "id", "for", "data-tooltip", "aria-label"]) el.removeAttribute(attr);
+  }
+  const label = own.querySelector("label") ?? own.querySelector(".label, span");
+  if (label) label.textContent = i18n("VolumeLabel");
+  const value = game.settings.get(moduleId, "volume");
+  const old = own.querySelector("[name=globalAmbientVolume]");
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.name = "syrinscapeVolume";
+  slider.min = "0";
+  slider.max = "1";
+  slider.step = "0.05";
+  slider.value = String(value);
+  slider.className = old.className;
+  slider.ariaLabel = i18n("Volume");
+  old.replaceWith(slider);
   row.after(own);
-  const input = own.querySelector("input");
-  input.addEventListener("input", () => setSyrinscapeVolume(input.valueAsNumber, { save: false }));
-  input.addEventListener("change", () => setSyrinscapeVolume(input.valueAsNumber));
+
+  slider.addEventListener("input", () => setSyrinscapeVolume(slider.valueAsNumber, { save: false }));
+  slider.addEventListener("change", () => setSyrinscapeVolume(slider.valueAsNumber));
+  // Stop Foundry's own volume handlers from treating this slider as one of theirs.
+  for (const type of ["input", "change"]) slider.addEventListener(type, event => event.stopPropagation());
 }
 
 /* -------------------------------------------------- */
@@ -463,7 +507,7 @@ export function registerSidebar() {
       type: new foundry.data.fields.BooleanField(),
       scope: "world",
       config: true,
-      default: false,
+      default: true,
       requiresReload: true,
     });
     game.settings.register(moduleId, "volume", {

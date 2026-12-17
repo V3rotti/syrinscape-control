@@ -111,39 +111,6 @@ export function renderAmbientSoundConfig(app, html, context, options) {
 
 /* -------------------------------------------------- */
 
-/** @import PlaylistDirectory from "@client/applications/sidebar/tabs/playlist-directory.mjs" */
-
-/**
- * Add a button for GMs to open the Syrinscape browser.
- * @param {PlaylistDirectory} directory The playlist directory.
- * @param {HTMLElement} element         The application element.
- * @param {object} context              Context used to render the directory.
- * @param {object} options              Render Options.
- */
-export function renderPlaylistDirectory(directory, element, context, options) {
-  if (!game.user.isGM) return;
-
-  if (options.parts && !options.parts.includes("header")) return;
-
-  element.querySelector(".header-actions").insertAdjacentHTML("beforeend", `
-    <button type="button" data-action="syrinscapeBrowser">
-      <i class="fa-solid fa-file-audio" inert></i>
-      <span>Open Syrinscape Browser</span>
-    </button>`,
-  );
-  const button = element.querySelector("[data-action=syrinscapeBrowser]");
-  button.addEventListener("click", async () => {
-    if (!syrinscapeControl.storage.soundData) {
-      ui.notifications.error("SYRINSCAPE.BROWSER.WARNING.cached", { localize: true });
-      return;
-    }
-    ui.syrinscapeBrowser.render({ force: true });
-  });
-  button.style.flex = "0 0 100%";
-}
-
-/* -------------------------------------------------- */
-
 /**
  * Localize the browser filter data model.
  */

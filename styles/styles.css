@@ -377,104 +377,242 @@ syrinscape-mood-picker {
 /* -------------------------------------------------- */
 
 .syrinscape-sidebar {
-  overflow-y: auto;
+  --syr-gap: 6px;
+  --syr-radius: 4px;
+  --syr-row: 28px;
+  --syr-panel: rgb(255 255 255 / 0.04);
+  --syr-panel-hover: rgb(255 255 255 / 0.08);
+  --syr-line: var(--color-light-6, rgb(255 255 255 / 0.12));
+  --syr-dim: var(--color-text-secondary, rgb(255 255 255 / 0.6));
+  --syr-accent: var(--color-warm-2, #ff6400);
+
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 
   .syrinscape-sidebar-content {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 6px;
+    gap: var(--syr-gap);
+    flex: 1;
+    min-height: 0;
+    padding: var(--syr-gap);
+    overflow-y: auto;
   }
 
-  .syrinscape-section {
-    border: 1px solid var(--color-border, #555);
-    border-radius: 4px;
-    padding: 4px 6px;
+  /* Sections */
 
-    h3 {
+  .syrinscape-section {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    min-height: 0;
+    border-radius: var(--syr-radius);
+    background: var(--syr-panel);
+
+    > header {
       display: flex;
       align-items: center;
-      gap: 6px;
-      margin: 0;
+      gap: var(--syr-gap);
+      height: var(--syr-row);
+      padding: 0 8px;
       cursor: pointer;
-      font-size: var(--font-size-14, 14px);
-      border: none;
+      font-size: var(--font-size-13, 13px);
+      font-weight: bold;
+      user-select: none;
+      border-bottom: 1px solid var(--syr-line);
+
+      .title {
+        flex: 1;
+      }
+
+      .extra {
+        font-weight: normal;
+        font-size: var(--font-size-11, 11px);
+        color: var(--syr-dim);
+      }
 
       .toggle {
-        margin-left: auto;
-        opacity: 0.6;
+        font-size: var(--font-size-10, 10px);
+        color: var(--syr-dim);
       }
+    }
+
+    &.collapsed > header {
+      border-bottom: none;
     }
 
     &.collapsed .syrinscape-section-body {
       display: none;
+    }
+
+    /* The Exalted Scenes list takes the free height of the tab. */
+    &[data-section=exalted]:not(.collapsed) {
+      flex: 1 1 auto;
+      min-height: 220px;
+
+      .syrinscape-section-body {
+        flex: 1;
+        min-height: 0;
+      }
+
+      .syrinscape-es-scenes {
+        flex: 1;
+        min-height: 0;
+        max-height: none;
+      }
     }
   }
 
   .syrinscape-section-body {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    margin-top: 4px;
+    gap: var(--syr-gap);
+    padding: var(--syr-gap) 8px 8px;
+
+    > .hint {
+      margin: 0;
+      font-size: var(--font-size-12, 12px);
+      color: var(--syr-dim);
+    }
   }
 
-  .syrinscape-now-playing-box,
-  .syrinscape-live {
-    padding: 4px 6px;
-    border-radius: 3px;
-    background: rgb(0 0 0 / 0.2);
+  /* Cards: what plays, the live scene */
+
+  .syrinscape-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--syr-radius);
+    border-left: 3px solid var(--syr-line);
+    background: rgb(0 0 0 / 0.25);
+    line-height: 1.3;
+
+    .lead {
+      margin-top: 2px;
+      color: var(--syr-dim);
+    }
+
+    &.active,
+    &.live {
+      border-left-color: var(--syr-accent);
+
+      .lead {
+        color: var(--syr-accent);
+      }
+    }
+
+    .text {
+      min-width: 0;
+    }
+
+    .name {
+      font-weight: bold;
+    }
+
+    .moods {
+      font-size: var(--font-size-12, 12px);
+      color: var(--syr-dim);
+    }
   }
 
-  .syrinscape-live .name {
-    font-weight: bold;
+  .syrinscape-now-playing-box {
+    min-width: 0;
+    font-size: var(--font-size-13, 13px);
   }
 
-  .idle,
-  .moods {
-    opacity: 0.7;
-    font-size: var(--font-size-12, 12px);
+  .idle {
+    color: var(--syr-dim);
+    font-style: italic;
   }
+
+  /* Volume */
 
   .syrinscape-volume {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
+    padding: 0 2px;
 
-    input {
+    i {
+      color: var(--syr-dim);
+    }
+
+    input[type=range] {
       flex: 1;
+      margin: 0;
     }
   }
+
+  /* Buttons */
 
   .syrinscape-buttons {
     display: flex;
-    gap: 4px;
+    gap: var(--syr-gap);
 
     button {
-      flex: 1;
-    }
-
-    &.stacked {
-      flex-direction: column;
+      flex: 1 1 0;
+      min-width: 0;
+      height: var(--syr-row);
+      padding: 0 6px;
+      gap: 5px;
+      font-size: var(--font-size-12, 12px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 
-  .syrinscape-es-scenes,
-  .syrinscape-mood-list {
-    max-height: 320px;
+  .syrinscape-toolbar {
+    display: flex;
+    gap: var(--syr-gap);
+
+    input[type=search] {
+      flex: 1;
+      min-width: 0;
+      height: var(--syr-row);
+    }
+
+    button.icon {
+      flex: none;
+      width: var(--syr-row);
+      height: var(--syr-row);
+      padding: 0;
+      justify-content: center;
+    }
+  }
+
+  input[type=search] {
+    height: var(--syr-row);
+  }
+
+  /* Lists */
+
+  .syrinscape-list {
+    max-height: 300px;
     overflow-y: auto;
     margin: 0;
     padding: 0;
     list-style: none;
+    border-top: 1px solid var(--syr-line);
 
     li {
       display: flex;
       align-items: center;
-      gap: 4px;
-      padding: 2px 4px;
-      border-radius: 3px;
+      gap: var(--syr-gap);
+      margin: 0;
+      padding: 4px 6px 4px 8px;
+      border-bottom: 1px solid var(--syr-line);
+      border-left: 2px solid transparent;
 
       &:hover {
-        background: rgb(255 255 255 / 0.06);
+        background: var(--syr-panel-hover);
+      }
+
+      &.hint {
+        color: var(--syr-dim);
+        font-size: var(--font-size-12, 12px);
       }
 
       a {
@@ -482,8 +620,8 @@ syrinscape-mood-picker {
       }
 
       .scene {
-        flex: 1;
         display: flex;
+        flex: 1;
         flex-direction: column;
         min-width: 0;
 
@@ -492,23 +630,51 @@ syrinscape-mood-picker {
           text-overflow: ellipsis;
           white-space: nowrap;
         }
+
+        .name {
+          font-size: var(--font-size-13, 13px);
+        }
+
+        .moods {
+          font-size: var(--font-size-11, 11px);
+          color: var(--syr-dim);
+        }
+      }
+
+      .play {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        font-size: var(--font-size-10, 10px);
+        color: var(--syr-dim);
+
+        &:hover {
+          color: var(--color-text-primary, #fff);
+          background: var(--syr-panel-hover);
+        }
+      }
+
+      &.linked {
+        border-left-color: var(--syr-line);
+
+        .moods {
+          color: var(--color-text-primary, inherit);
+          opacity: 0.75;
+        }
+      }
+
+      &.live,
+      &.playing {
+        border-left-color: var(--syr-accent);
+
+        .name,
+        .play {
+          color: var(--syr-accent);
+        }
       }
     }
   }
-
-  .syrinscape-es-scenes li.linked .name::before {
-    content: "\f0c1";
-    font-family: var(--font-awesome, "Font Awesome 6 Pro");
-    font-weight: 900;
-    margin-right: 4px;
-    font-size: 0.8em;
-  }
-
-  .syrinscape-mood-list li.playing {
-    color: var(--color-text-accent, #ff6400);
-  }
-}
-
-.syrinscape-playlist-volume input[type=range] {
-  flex: 1;
 }
