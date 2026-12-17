@@ -499,6 +499,33 @@ function onRenderExaltedDock(app, html) {
   button.innerHTML = `<i class="fa-solid fa-music" inert></i> <span>${game.i18n.localize("SYRINSCAPE.SceneMoods.ExaltedButton")}</span>`;
   button.addEventListener("click", () => openExaltedLinkDialog());
   html.prepend(button);
+
+  const status = document.createElement("div");
+  status.className = "syrinscape-now-playing";
+  button.after(status);
+  updateNowPlaying();
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Show the mood Syrinscape is playing in the Exalted Scenes dock.
+ * Moods started outside Foundry (Stream Deck, Syrinscape app) are shown too,
+ * because the player reports every mood change of the session.
+ */
+function updateNowPlaying() {
+  const elements = document.querySelectorAll(".syrinscape-now-playing");
+  if (!elements.length) return;
+  const ids = parseMoodIds(syrinscapeControl.storage?.playingMoods ?? []);
+  const esc = foundry.utils.escapeHTML ?? (s => s);
+  const label = ids.length
+    ? ids.map(id => esc(moodLabel(id))).join(", ")
+    : game.i18n.localize("SYRINSCAPE.SceneMoods.NothingPlaying");
+  for (const element of elements) {
+    element.classList.toggle("idle", !ids.length);
+    element.innerHTML = `<i class="fa-solid ${ids.length ? "fa-volume-high" : "fa-volume-xmark"}" inert></i> <span>${label}</span>`;
+    element.dataset.tooltip = ids.length ? label : "";
+  }
 }
 
 /* -------------------------------------------------- */
@@ -711,6 +738,7 @@ export function registerSceneMoods() {
   Hooks.on("updateScene", onUpdateScene);
   Hooks.on(EXALTED_BROADCAST_HOOK, onExaltedBroadcast);
   Hooks.on("renderExaltedScenesGMLiveDock", onRenderExaltedDock);
+  Hooks.on("syrinscapeMoodChanged", updateNowPlaying);
   Hooks.on("combatStart", onCombatStart);
   Hooks.on("deleteCombat", onDeleteCombat);
 }

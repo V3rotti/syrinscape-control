@@ -111,6 +111,7 @@
       "StopOthersLabel": "Stop other moods first",
       "StopOthersHint": "Stops the moods that don't belong to this scene before its moods start. See the \"Scene change\" module setting.",
       "ExaltedButton": "Syrinscape mood",
+      "NothingPlaying": "No mood playing",
       "ExaltedTitle": "Syrinscape moods for Exalted Scenes",
       "ExaltedLive": "Live scene",
       "ExaltedNoLive": "No Exalted Scene was broadcast since the last reload. Show a scene to the players, then open this again to link it.",

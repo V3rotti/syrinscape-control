@@ -90,12 +90,16 @@ export default class SyrinscapeStorage {
     // not awaiting so this can run in parallel
     this.loadSoundSets(reset);
 
+    // Always empty the legacy world setting. World settings are sent to every client on load,
+    // so a catalog left there makes each player download it on every reload.
+    const legacy = await this.#takeLegacySetting("bulkData", {});
+
     /** @type {Record<string, object>|undefined} */
     let data = reset ? null : await cacheGet("bulkData");
 
-    if (foundry.utils.isEmpty(data) && !reset) {
-      data = await this.#takeLegacySetting("bulkData", {});
-      if (data) await cacheSet("bulkData", data);
+    if (foundry.utils.isEmpty(data) && !reset && legacy) {
+      data = legacy;
+      await cacheSet("bulkData", data);
     }
 
     if (foundry.utils.isEmpty(data)) {
@@ -163,10 +167,13 @@ export default class SyrinscapeStorage {
       throw new Error("The soundsets have already been initialized!");
     }
 
+    // See initializeSoundData: the legacy world setting is emptied in any case.
+    const legacy = await this.#takeLegacySetting("soundsetInfo", []);
+
     let data = reset ? null : await cacheGet("soundsetInfo");
-    if (foundry.utils.isEmpty(data) && !reset) {
-      data = await this.#takeLegacySetting("soundsetInfo", []);
-      if (data) await cacheSet("soundsetInfo", data);
+    if (foundry.utils.isEmpty(data) && !reset && legacy) {
+      data = legacy;
+      await cacheSet("soundsetInfo", data);
     }
     if (foundry.utils.isEmpty(data)) {
       await syrinscape.config.init();
@@ -262,17 +269,20 @@ export default class SyrinscapeStorage {
       case "element":
         this.#playingElements.add(details.elementId);
         break;
-      case "mood":
+      case "mood": {
         // Only one mood at a time
         for (const previous of this.#playingMoods) {
           if (previous == details.elementId) continue;
           this.#playing.delete(previous);
           this._togglePlayIcons(previous, false);
         }
+        const changed = !this.#playingMoods.has(details.elementId) || (this.#playingMoods.size !== 1);
         this.#playingMoods.clear();
         this.#playingMoods.add(details.elementId);
         this._togglePlayIcons(details.elementId, true);
+        if (changed) Hooks.callAll("syrinscapeMoodChanged", this.playingMoods);
         break;
+      }
     }
   }
 
@@ -322,6 +332,7 @@ export default class SyrinscapeStorage {
         } else {
           this.#playingMoods.delete(details.elementId);
         }
+        Hooks.callAll("syrinscapeMoodChanged", this.playingMoods);
         break;
     }
   }
