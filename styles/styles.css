@@ -238,6 +238,26 @@ syrinscape-mood-picker {
   margin-left: 4px;
 }
 
+.syrinscape-now-playing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  padding: 2px 6px;
+  font-size: var(--font-size-12, 12px);
+  white-space: nowrap;
+  overflow: hidden;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  &.idle {
+    opacity: 0.6;
+  }
+}
+
 .syrinscape-exalted-links {
   max-height: 220px;
   overflow-y: auto;

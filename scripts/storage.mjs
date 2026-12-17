@@ -269,17 +269,20 @@ export default class SyrinscapeStorage {
       case "element":
         this.#playingElements.add(details.elementId);
         break;
-      case "mood":
+      case "mood": {
         // Only one mood at a time
         for (const previous of this.#playingMoods) {
           if (previous == details.elementId) continue;
           this.#playing.delete(previous);
           this._togglePlayIcons(previous, false);
         }
+        const changed = !this.#playingMoods.has(details.elementId) || (this.#playingMoods.size !== 1);
         this.#playingMoods.clear();
         this.#playingMoods.add(details.elementId);
         this._togglePlayIcons(details.elementId, true);
+        if (changed) Hooks.callAll("syrinscapeMoodChanged", this.playingMoods);
         break;
+      }
     }
   }
 
@@ -329,6 +332,7 @@ export default class SyrinscapeStorage {
         } else {
           this.#playingMoods.delete(details.elementId);
         }
+        Hooks.callAll("syrinscapeMoodChanged", this.playingMoods);
         break;
     }
   }
