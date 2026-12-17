@@ -62,7 +62,7 @@ Then enable **Syrinscape Controller** in your world under Game Settings → Mana
 
    ![Auth token setting](/assets/settings.png)
 
-2. **Load your sounds.** Open the Playlists tab in the sidebar and click **Open Syrinscape Browser**. The first time, the module fetches your catalog of moods and one-shots. This can take a moment.
+2. **Load your sounds.** Open the **Syrinscape** tab (palm tree) in the sidebar and click **Browser**. The first time, the module fetches your catalog of moods and one-shots. This can take a moment.
 
    ![Playlist tab](/assets/playlist-tab.png)
 
@@ -76,14 +76,14 @@ Then enable **Syrinscape Controller** in your world under Game Settings → Mana
 
 GMs get a **Syrinscape** tab (palm tree icon) in the right sidebar with everything in one place:
 
-- **Now playing:** the mood Syrinscape plays, also when you started it from a Stream Deck or the Syrinscape app. Stop all, the Syrinscape volume, and a button to open the Syrinscape web player.
+- **Now playing:** the mood Syrinscape plays, also when you started it from a Stream Deck or the Syrinscape app. Stop all, the Syrinscape volume, the full browser and the Syrinscape web player.
 - **Exalted Scenes:** the scene that is live right now and its linked moods. **Link playing mood** links whatever plays right now to the live scene in one click. Below that, every Exalted Scene with its moods: search, click a scene to edit its link, or press ▶ to play its moods. Bulk link and the link manager are here too.
-- **Moods:** a quick search over your moods with play and stop, and a button for the full browser.
-- **Tools:** Refresh listing and the mood picker soundset filter.
+- **Moods:** a quick search over your moods with play and stop.
+- **Tools:** Refresh listing and the mood picker soundset filter. The full Syrinscape Browser opens from the Browser button under Now playing.
 
 ### Own Syrinscape volume
 
-By default Syrinscape follows Foundry's **Environment** volume. Turn on **Own Syrinscape volume** in the module settings to give it its own slider instead: it shows in the Syrinscape tab and, for players, below the Environment slider in the playlists tab. Each player sets their own volume.
+Syrinscape has its own volume slider by default (setting **Own Syrinscape volume**), separate from Foundry's **Environment** volume: it shows in the Syrinscape tab and, for players, below the Environment slider in the playlists tab. Each player sets their own volume.
 
 ## Moods for Foundry scenes
 
@@ -131,7 +131,7 @@ Open it from Configure Settings → Syrinscape Controller → **Mood links → M
 
 These work as in the original module, with a few improvements.
 
-- **Syrinscape Browser** (Playlists tab → Open Syrinscape Browser): moods and one-shots in two tabs, filters on the left, and a new **search field** for names and soundsets that filters as you type. Click the speaker icon to play, and click it again to stop. The icons now update correctly when a mood is replaced by another.
+- **Syrinscape Browser** (Syrinscape tab → Browser): moods and one-shots in two tabs, filters on the left, and a new **search field** for names and soundsets that filters as you type. Click the speaker icon to play, and click it again to stop. The icons now update correctly when a mood is replaced by another.
 
   ![Syrinscape browser](/assets/syrinscape-browser.png)
 
@@ -149,7 +149,7 @@ All of these are under Configure Settings → Syrinscape Controller.
 |---|---|
 | **Auth Token** | Your Syrinscape token. Required. |
 | **Mood picker soundsets** | Which soundsets the mood pickers offer. None ticked means all. Soundsets you create after saving the filter are offered until you save it again. |
-| **Own Syrinscape volume** | Gives Syrinscape its own volume slider instead of following the Environment volume. Needs a reload. Off by default. |
+| **Own Syrinscape volume** | Gives Syrinscape its own volume slider instead of following the Environment volume. Needs a reload. On by default. |
 | **Mood links** | Opens the link manager. |
 | **Combat music** | Play combat moods when combat starts and return to the scene's moods when it ends. On by default. |
 | **Scene change** | **Smooth** (default): only moods from other soundsets stop, moods within the same soundset crossfade, and one-shots finish. **Hard cut**: everything stops before the new moods start. |
