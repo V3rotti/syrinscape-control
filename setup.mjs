@@ -10,12 +10,14 @@ import * as utils from "./scripts/api.mjs";
 import * as fields from "./scripts/fields.mjs";
 import * as sceneMoods from "./scripts/scene-moods.mjs";
 import * as moodLinks from "./scripts/mood-links.mjs";
+import SyrinscapeSidebar, { registerSidebar, setSyrinscapeVolume } from "./scripts/sidebar.mjs";
 
 window.customElements.define(fields.HTMLStringTagsListElement.tagName, fields.HTMLStringTagsListElement);
 
 globalThis.syrinscapeControl = {
   applications: {
     SyrinscapeBrowser,
+    SyrinscapeSidebar,
   },
   data: {
     fields,
@@ -42,6 +44,7 @@ globalThis.syrinscapeControl = {
 
 sceneMoods.registerSceneMoods();
 moodLinks.registerMoodLinks();
+registerSidebar();
 
 /* -------------------------------------------------- */
 
@@ -67,8 +70,9 @@ Hooks.once("ready", () => {
   game.audio.unlock.then(() => {
     syrinscape.player.init({
       async configure() {
-        // It's possible we want to create this in its own context rather than defer to Environment
-        syrinscape.config.audioContext = game.audio.environment;
+        // With its own volume, Syrinscape keeps the audio context it creates itself,
+        // so Foundry's Environment slider doesn't touch it.
+        if (!game.settings.get(moduleId, "ownVolume")) syrinscape.config.audioContext = game.audio.environment;
 
         const authToken = game.settings.get(moduleId, "authToken");
 
@@ -83,6 +87,10 @@ Hooks.once("ready", () => {
       },
       onActive() {
         console.debug("Activating Syrinscape Player");
+        if (game.settings.get(moduleId, "ownVolume")) {
+          setSyrinscapeVolume(game.settings.get(moduleId, "volume"), { save: false });
+          return;
+        }
         const initialVolume = game.settings.get("core", "globalAmbientVolume");
         syrinscape.player.audioSystem.setLocalVolume(initialVolume);
       },
@@ -114,6 +122,7 @@ Hooks.on("getSceneControlButtons", (controls) => {
 /* -------------------------------------------------- */
 
 Hooks.on("globalAmbientVolumeChanged", (volume) => {
+  if (game.settings.get(moduleId, "ownVolume")) return;
   syrinscape.player.audioSystem.setLocalVolume(volume);
 });
 

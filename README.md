@@ -20,15 +20,16 @@ Everything runs in the browser. You don't need to install any extra software.
 1. [Requirements](#requirements)
 2. [Installation](#installation)
 3. [First setup](#first-setup)
-4. [Moods for Foundry scenes](#moods-for-foundry-scenes)
-5. [Moods for Exalted Scenes](#moods-for-exalted-scenes)
-6. [Combat music](#combat-music)
-7. [The link manager](#the-link-manager)
-8. [Browser, playlists and macros](#browser-playlists-and-macros)
-9. [Settings](#settings)
-10. [Macro and console API](#macro-and-console-api)
-11. [Troubleshooting](#troubleshooting)
-12. [Credits and license](#credits-and-license)
+4. [The Syrinscape sidebar tab](#the-syrinscape-sidebar-tab)
+5. [Moods for Foundry scenes](#moods-for-foundry-scenes)
+6. [Moods for Exalted Scenes](#moods-for-exalted-scenes)
+7. [Combat music](#combat-music)
+8. [The link manager](#the-link-manager)
+9. [Browser, playlists and macros](#browser-playlists-and-macros)
+10. [Settings](#settings)
+11. [Macro and console API](#macro-and-console-api)
+12. [Troubleshooting](#troubleshooting)
+13. [Credits and license](#credits-and-license)
 
 ---
 
@@ -70,6 +71,19 @@ Then enable **Syrinscape Controller** in your world under Game Settings → Mana
 4. **Optional: limit the mood picker to your own soundsets.** Under Configure Settings → Syrinscape Controller → **Mood picker soundsets → Choose soundsets**, tick the soundsets you actually use, for example the ones in your Syrinscape campaign. From then on, the mood pickers only offer those moods instead of the whole catalog. Leave everything unticked to offer all moods.
 
 5. **Players** don't need to do anything. They hear the music in their own browser as soon as they've clicked once in Foundry, which is the browser's audio unlock. They don't need a Syrinscape account.
+
+## The Syrinscape sidebar tab
+
+GMs get a **Syrinscape** tab (palm tree icon) in the right sidebar with everything in one place:
+
+- **Now playing:** the mood Syrinscape plays, also when you started it from a Stream Deck or the Syrinscape app. Stop all, the Syrinscape volume, and a button to open the Syrinscape web player.
+- **Exalted Scenes:** the scene that is live right now and its linked moods. **Link playing mood** links whatever plays right now to the live scene in one click. Below that, every Exalted Scene with its moods: search, click a scene to edit its link, or press ▶ to play its moods. Bulk link and the link manager are here too.
+- **Moods:** a quick search over your moods with play and stop, and a button for the full browser.
+- **Tools:** Refresh listing and the mood picker soundset filter.
+
+### Own Syrinscape volume
+
+By default Syrinscape follows Foundry's **Environment** volume. Turn on **Own Syrinscape volume** in the module settings to give it its own slider instead: it shows in the Syrinscape tab and, for players, below the Environment slider in the playlists tab. Each player sets their own volume.
 
 ## Moods for Foundry scenes
 
@@ -134,7 +148,8 @@ All of these are under Configure Settings → Syrinscape Controller.
 | Setting | What it does |
 |---|---|
 | **Auth Token** | Your Syrinscape token. Required. |
-| **Mood picker soundsets** | Which soundsets the mood pickers offer. None ticked means all. |
+| **Mood picker soundsets** | Which soundsets the mood pickers offer. None ticked means all. Soundsets you create after saving the filter are offered until you save it again. |
+| **Own Syrinscape volume** | Gives Syrinscape its own volume slider instead of following the Environment volume. Needs a reload. Off by default. |
 | **Mood links** | Opens the link manager. |
 | **Combat music** | Play combat moods when combat starts and return to the scene's moods when it ends. On by default. |
 | **Scene change** | **Smooth** (default): only moods from other soundsets stop, moods within the same soundset crossfade, and one-shots finish. **Hard cut**: everything stops before the new moods start. |

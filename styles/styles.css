@@ -371,3 +371,144 @@ syrinscape-mood-picker {
     }
   }
 }
+
+/* -------------------------------------------------- */
+/*   Syrinscape sidebar tab                           */
+/* -------------------------------------------------- */
+
+.syrinscape-sidebar {
+  overflow-y: auto;
+
+  .syrinscape-sidebar-content {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .syrinscape-section {
+    border: 1px solid var(--color-border, #555);
+    border-radius: 4px;
+    padding: 4px 6px;
+
+    h3 {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      cursor: pointer;
+      font-size: var(--font-size-14, 14px);
+      border: none;
+
+      .toggle {
+        margin-left: auto;
+        opacity: 0.6;
+      }
+    }
+
+    &.collapsed .syrinscape-section-body {
+      display: none;
+    }
+  }
+
+  .syrinscape-section-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .syrinscape-now-playing-box,
+  .syrinscape-live {
+    padding: 4px 6px;
+    border-radius: 3px;
+    background: rgb(0 0 0 / 0.2);
+  }
+
+  .syrinscape-live .name {
+    font-weight: bold;
+  }
+
+  .idle,
+  .moods {
+    opacity: 0.7;
+    font-size: var(--font-size-12, 12px);
+  }
+
+  .syrinscape-volume {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    input {
+      flex: 1;
+    }
+  }
+
+  .syrinscape-buttons {
+    display: flex;
+    gap: 4px;
+
+    button {
+      flex: 1;
+    }
+
+    &.stacked {
+      flex-direction: column;
+    }
+  }
+
+  .syrinscape-es-scenes,
+  .syrinscape-mood-list {
+    max-height: 320px;
+    overflow-y: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 4px;
+      border-radius: 3px;
+
+      &:hover {
+        background: rgb(255 255 255 / 0.06);
+      }
+
+      a {
+        cursor: pointer;
+      }
+
+      .scene {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+
+        span {
+          overflow: hidden;
+          text-overflow: ellipsis;
+          white-space: nowrap;
+        }
+      }
+    }
+  }
+
+  .syrinscape-es-scenes li.linked .name::before {
+    content: "\f0c1";
+    font-family: var(--font-awesome, "Font Awesome 6 Pro");
+    font-weight: 900;
+    margin-right: 4px;
+    font-size: 0.8em;
+  }
+
+  .syrinscape-mood-list li.playing {
+    color: var(--color-text-accent, #ff6400);
+  }
+}
+
+.syrinscape-playlist-volume input[type=range] {
+  flex: 1;
+}

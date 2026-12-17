@@ -472,11 +472,40 @@ export function exaltedSceneInfo(payload) {
 /* -------------------------------------------------- */
 
 /**
+ * The Exalted Scene that was shown last, if any since the page loaded.
+ * @returns {{key: string|null, name: string}}
+ */
+export function liveExaltedScene() {
+  return lastExaltedBroadcast ? exaltedSceneInfo(lastExaltedBroadcast) : { key: null, name: "" };
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Link an Exalted Scene to moods, replacing its earlier link. No moods removes the link.
+ * @param {{key: string, name: string}} scene
+ * @param {string[]} moods
+ * @param {object} [options]
+ * @param {boolean} [options.stopOthers]
+ */
+export async function setExaltedLink({ key, name }, moods, { stopOthers } = {}) {
+  if (!key) return;
+  const links = foundry.utils.deepClone(game.settings.get(moduleId, EXALTED_SETTING));
+  moods = parseMoodIds(moods);
+  if (moods.length) links[key] = { name, moods, stopOthers: stopOthers ?? links[key]?.stopOthers ?? true };
+  else delete links[key];
+  await game.settings.set(moduleId, EXALTED_SETTING, links);
+}
+
+/* -------------------------------------------------- */
+
+/**
  * React to an Exalted Scenes broadcast.
  * @param {object} payload
  */
 function onExaltedBroadcast(payload) {
   lastExaltedBroadcast = payload;
+  Hooks.callAll("syrinscapeLiveSceneChanged", exaltedSceneInfo(payload));
   if (CONFIG.debug.audio || game.settings.get(moduleId, "debugExalted")) {
     console.log("Syrinscape Controller | Exalted Scenes broadcast payload:", payload);
   }
