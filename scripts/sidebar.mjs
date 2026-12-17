@@ -1,13 +1,14 @@
 import { moduleId } from "./constants.mjs";
 import {
-  EXALTED_SETTING, liveExaltedScene, moodLabel, moodOptions, openExaltedLinkDialog,
-  openSoundsetFilterDialog, parseMoodIds, playLinkedMoods, setExaltedLink,
+  EXALTED_SETTING, findExaltedLink, liveExaltedScene, moodLabel, moodOptions, openExaltedLinkDialog,
+  openSoundsetFilterDialog, playExaltedLink, playingMoodIds, setExaltedLink, SOUNDSET_KNOWN_SETTING, SOUNDSET_SETTING,
 } from "./scene-moods.mjs";
 import { findExaltedScenes, openBulkLinkDialog, openMoodLinksManager } from "./mood-links.mjs";
+import { confirmRefreshSoundData } from "./browser.mjs";
 
 const { AbstractSidebarTab, Sidebar } = foundry.applications.sidebar;
 
-const esc = value => foundry.utils.escapeHTML?.(String(value ?? "")) ?? String(value ?? "");
+const esc = value => foundry.utils.escapeHTML(String(value ?? ""));
 const i18n = key => game.i18n.localize(`SYRINSCAPE.Sidebar.${key}`);
 
 /** How many moods the search list shows at most. */
@@ -35,7 +36,7 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
       manager: () => openMoodLinksManager(),
       toggleMood: SyrinscapeSidebar.#onToggleMood,
       openBrowser: SyrinscapeSidebar.#onOpenBrowser,
-      refresh: SyrinscapeSidebar.#onRefresh,
+      refresh: () => confirmRefreshSoundData(),
       soundsetFilter: () => openSoundsetFilterDialog(),
       toggleSection: SyrinscapeSidebar.#onToggleSection,
     },
@@ -55,21 +56,29 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
   /** Sections the GM collapsed. */
   #collapsed = new Set(["moods"]);
 
+  /** The mood picker options with a lower-case label for searching, built on first use. */
+  #moodCache = null;
+
+  /**
+   * Forget the cached mood list, after the catalog or the soundset filter changed.
+   */
+  clearMoodCache() {
+    this.#moodCache = null;
+  }
+
   /* -------------------------------------------------- */
 
   /** @inheritdoc */
   async _prepareContext(options) {
     const context = await super._prepareContext(options);
-    const playing = parseMoodIds(syrinscapeControl.storage?.playingMoods ?? []);
     const live = liveExaltedScene();
     const links = game.settings.get(moduleId, EXALTED_SETTING) ?? {};
-    const liveLink = live.key ? (links[live.key] ?? Object.values(links).find(l => live.name && (l?.name === live.name))) : null;
     return Object.assign(context, {
       isGM: game.user.isGM,
       hasData: !!syrinscapeControl.storage?.soundData,
-      playing,
+      playing: playingMoodIds(),
       live,
-      liveMoods: liveLink?.moods ?? [],
+      liveMoods: (live.key && findExaltedLink(links, live)?.link.moods) || [],
       links,
       exaltedActive: !!game.modules.get("exalted-scenes")?.active,
       ownVolume: game.settings.get(moduleId, "ownVolume"),
@@ -110,16 +119,17 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
     super._onRender(context, options);
     const html = this.element;
 
-    const volume = html.querySelector("input[name=syrinscapeVolume]");
-    volume?.addEventListener("input", () => setSyrinscapeVolume(volume.valueAsNumber, { save: false }));
-    volume?.addEventListener("change", () => setSyrinscapeVolume(volume.valueAsNumber));
+    bindVolumeSlider(html.querySelector("input[name=syrinscapeVolume]"));
 
     const sceneSearch = html.querySelector("input[name=sceneSearch]");
-    sceneSearch?.addEventListener("input", () => {
-      this.#sceneQuery = sceneSearch.value;
-      filterRows(html.querySelectorAll(".syrinscape-es-scenes li"), this.#sceneQuery);
-    });
-    if (sceneSearch) filterRows(html.querySelectorAll(".syrinscape-es-scenes li"), this.#sceneQuery);
+    if (sceneSearch) {
+      const apply = () => filterRows(html.querySelectorAll(".syrinscape-es-scenes li"), this.#sceneQuery);
+      sceneSearch.addEventListener("input", () => {
+        this.#sceneQuery = sceneSearch.value;
+        apply();
+      });
+      apply();
+    }
 
     const moodSearch = html.querySelector("input[name=moodSearch]");
     moodSearch?.addEventListener("input", foundry.utils.debounce(() => {
@@ -206,7 +216,6 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
    */
   #exaltedHTML(context) {
     const { live, liveMoods, playing, links } = context;
-    const linkOf = (key, name) => links[key] ?? Object.values(links).find(l => name && (l?.name === name));
 
     const liveBox = live.key
       ? `<div class="syrinscape-card live">
@@ -224,16 +233,21 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
       : `<p class="hint">${i18n("NoLiveScene")}</p>`;
 
     const scenes = findExaltedScenes();
+    // Fall back to a name match only for links whose key matches no scene (e.g. stored by an older version),
+    // so two scenes with the same name don't share a link.
+    const sceneKeys = new Set(scenes.map(s => s.key));
+    const byName = new Map(Object.entries(links).filter(([k]) => !sceneKeys.has(k)).map(([, l]) => [l?.name, l]));
     let linked = 0;
     const rows = scenes.map(({ key, name }) => {
-      const ids = linkOf(key, name)?.moods ?? [];
+      const ids = (links[key] ?? byName.get(name))?.moods ?? [];
       if (ids.length) linked++;
-      const search = `${name} ${ids.map(moodLabel).join(" ")}`.toLowerCase();
+      const labels = ids.map(moodLabel);
+      const search = `${name} ${labels.join(" ")}`.toLowerCase();
       return `<li data-key="${esc(key)}" data-name="${esc(name)}" data-search="${esc(search)}"
         class="${ids.length ? "linked" : ""} ${key === live.key ? "live" : ""}">
         <a data-action="editScene" class="scene">
           <span class="name">${esc(name)}</span>
-          <span class="moods">${ids.length ? ids.map(id => esc(moodLabel(id))).join(", ") : i18n("NoLink")}</span>
+          <span class="moods">${labels.length ? labels.map(esc).join(", ") : i18n("NoLink")}</span>
         </a>
         ${ids.length ? `<a class="play" data-action="playScene" data-tooltip="${i18n("PlayLinked")}"><i class="fa-solid fa-play" inert></i></a>` : ""}
       </li>`;
@@ -272,10 +286,11 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
    */
   #moodRowsHTML() {
     const words = this.#moodQuery.toLowerCase().split(/\s+/).filter(Boolean);
-    const all = moodOptions().filter(o => words.every(w => o.label.toLowerCase().includes(w)));
+    this.#moodCache ??= moodOptions().map(o => ({ ...o, search: o.label.toLowerCase() }));
+    const all = this.#moodCache.filter(o => words.every(w => o.search.includes(w)));
     const rows = all.slice(0, MOOD_LIMIT).map(({ value, label }) => {
       const playing = syrinscapeControl.storage?.isPlaying(value);
-      return `<li data-id="${value}" class="${playing ? "playing" : ""}">
+      return `<li data-id="${esc(value)}" class="${playing ? "playing" : ""}">
         <a data-action="toggleMood" class="scene"><span class="name">${esc(label)}</span></a>
         <a class="play" data-action="toggleMood"><i class="fa-solid ${playing ? "fa-stop" : "fa-play"}" inert></i></a></li>`;
     }).join("");
@@ -307,7 +322,7 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
    */
   refreshPlaying() {
     if (!this.rendered) return;
-    const playing = parseMoodIds(syrinscapeControl.storage?.playingMoods ?? []);
+    const playing = playingMoodIds();
     const box = this.element.querySelector(".syrinscape-now-playing-box");
     if (box) {
       box.innerHTML = SyrinscapeSidebar.#moodNames(playing, "NothingPlaying");
@@ -315,13 +330,8 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
     }
     const linkButton = this.element.querySelector("[data-action=linkPlaying]");
     if (linkButton) linkButton.disabled = !playing.length;
-    for (const li of this.element.querySelectorAll(".syrinscape-mood-list li[data-id]")) {
-      const on = playing.includes(li.dataset.id);
-      li.classList.toggle("playing", on);
-      const icon = li.querySelector(".play i");
-      icon?.classList.toggle("fa-stop", on);
-      icon?.classList.toggle("fa-play", !on);
-    }
+    const list = this.element.querySelector(".syrinscape-mood-list");
+    if (list) list.innerHTML = this.#moodRowsHTML();
   }
 
   /* -------------------------------------------------- */
@@ -336,7 +346,7 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
   /** @this {SyrinscapeSidebar} */
   static async #onLinkPlaying() {
     const live = liveExaltedScene();
-    const playing = parseMoodIds(syrinscapeControl.storage?.playingMoods ?? []);
+    const playing = playingMoodIds();
     if (!live.key || !playing.length) return;
     await setExaltedLink(live, playing);
     ui.notifications.info(game.i18n.format("SYRINSCAPE.Sidebar.Linked", {
@@ -361,9 +371,8 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
    */
   static async #onPlayScene(event, target) {
     const { key, name } = target.closest("li").dataset;
-    const links = game.settings.get(moduleId, EXALTED_SETTING) ?? {};
-    const link = links[key] ?? Object.values(links).find(l => l?.name === name);
-    if (link?.moods?.length) await playLinkedMoods(link.moods, { stopOthers: link.stopOthers ?? true, force: true });
+    // A manual play starts the moods even during combat.
+    await playExaltedLink({ key, name }, { force: true, remember: false });
   }
 
   /**
@@ -384,28 +393,20 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
     ui.syrinscapeBrowser.render({ force: true });
   }
 
-  /** @this {SyrinscapeSidebar} */
-  static async #onRefresh() {
-    const refresh = await foundry.applications.api.DialogV2.confirm({
-      window: { title: "SYRINSCAPE.BROWSER.REFRESHDATA.title" },
-      content: `<p>${game.i18n.localize("SYRINSCAPE.BROWSER.REFRESHDATA.content")}</p>`,
-      position: { width: 400 },
-    });
-    if (!refresh) return;
-    await syrinscapeControl.storage.initializeSoundData(true);
-    await syrinscapeControl.storage.loadSoundSets(true);
-  }
-
   /**
    * @this {SyrinscapeSidebar}
    * @param {PointerEvent} event
    * @param {HTMLElement} target
    */
   static #onToggleSection(event, target) {
-    const id = target.closest("[data-section]").dataset.section;
-    if (this.#collapsed.has(id)) this.#collapsed.delete(id);
-    else this.#collapsed.add(id);
-    this.render();
+    const section = target.closest("[data-section]");
+    const id = section.dataset.section;
+    const collapsed = !this.#collapsed.delete(id);
+    if (collapsed) this.#collapsed.add(id);
+    section.classList.toggle("collapsed", collapsed);
+    const icon = target.querySelector(".toggle");
+    icon?.classList.toggle("fa-chevron-down", collapsed);
+    icon?.classList.toggle("fa-chevron-up", !collapsed);
   }
 }
 
@@ -432,8 +433,7 @@ function filterRows(rows, query) {
 export function setSyrinscapeVolume(value, { save = true } = {}) {
   if (!Number.isFinite(value)) return;
   try {
-    syrinscape.player.audioSystem.setLocalVolume(value);
-    syrinscape.config.lastLocalVolume = value;
+    syrinscapeControl.utils.setVolume(value).catch(err => console.warn("Syrinscape Controller | Could not set the volume.", err));
   } catch (err) {
     console.warn("Syrinscape Controller | Could not set the volume.", err);
   }
@@ -441,6 +441,17 @@ export function setSyrinscapeVolume(value, { save = true } = {}) {
   for (const input of document.querySelectorAll("input[name=syrinscapeVolume]")) {
     if (input.valueAsNumber !== value) input.value = value;
   }
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Make a slider set the Syrinscape volume: live while dragging, saved on release.
+ * @param {HTMLInputElement|null} slider
+ */
+function bindVolumeSlider(slider) {
+  slider?.addEventListener("input", () => setSyrinscapeVolume(slider.valueAsNumber, { save: false }));
+  slider?.addEventListener("change", () => setSyrinscapeVolume(slider.valueAsNumber));
 }
 
 /* -------------------------------------------------- */
@@ -479,8 +490,7 @@ function onRenderPlaylistDirectory(app, html) {
   old.replaceWith(slider);
   row.after(own);
 
-  slider.addEventListener("input", () => setSyrinscapeVolume(slider.valueAsNumber, { save: false }));
-  slider.addEventListener("change", () => setSyrinscapeVolume(slider.valueAsNumber));
+  bindVolumeSlider(slider);
   // Stop Foundry's own volume handlers from treating this slider as one of theirs.
   for (const type of ["input", "change"]) slider.addEventListener(type, event => event.stopPropagation());
 }
@@ -525,15 +535,23 @@ export function registerSidebar() {
     (button?.closest("li") ?? button)?.remove();
   });
 
-  const rerender = () => {
-    if (ui.syrinscape?.rendered) ui.syrinscape.render();
+  // One debounced render for all triggers, and only on the GM's client, where the tab exists.
+  const rerender = foundry.utils.debounce(() => {
+    if (game.user.isGM && ui.syrinscape?.rendered) ui.syrinscape.render();
+  }, 200);
+  const onSetting = setting => {
+    const key = setting.key ?? "";
+    if ([SOUNDSET_SETTING, SOUNDSET_KNOWN_SETTING].some(k => key === `${moduleId}.${k}`)) ui.syrinscape?.clearMoodCache();
+    if (key.startsWith(`${moduleId}.`) || key.startsWith("exalted-scenes.")) rerender();
   };
   Hooks.on("syrinscapeMoodChanged", () => ui.syrinscape?.refreshPlaying());
   Hooks.on("syrinscapeLiveSceneChanged", rerender);
-  Hooks.on("syrinscapeControl.soundDataReady", rerender);
-  const onSetting = foundry.utils.debounce(setting => {
-    if (setting.key?.startsWith(`${moduleId}.`) || setting.key?.startsWith("exalted-scenes.")) rerender();
-  }, 300);
+  const onCatalog = () => {
+    ui.syrinscape?.clearMoodCache();
+    rerender();
+  };
+  Hooks.on("syrinscapeControl.soundDataReady", onCatalog);
+  Hooks.on("syrinscapeControl.soundSetsReady", onCatalog);
   Hooks.on("createSetting", onSetting);
   Hooks.on("updateSetting", onSetting);
   Hooks.on("renderPlaylistDirectory", onRenderPlaylistDirectory);

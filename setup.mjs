@@ -88,7 +88,10 @@ Hooks.once("ready", () => {
       onActive() {
         console.debug("Activating Syrinscape Player");
         if (game.settings.get(moduleId, "ownVolume")) {
-          setSyrinscapeVolume(game.settings.get(moduleId, "volume"), { save: false });
+          // The first time, start from the Environment volume this client had before.
+          const stored = game.settings.storage.get("client").getItem(`${moduleId}.volume`);
+          const volume = (stored === null) ? game.settings.get("core", "globalAmbientVolume") : game.settings.get(moduleId, "volume");
+          setSyrinscapeVolume(volume, { save: stored === null });
           return;
         }
         const initialVolume = game.settings.get("core", "globalAmbientVolume");

@@ -418,13 +418,7 @@ export default class SyrinscapeBrowser extends HandlebarsApplicationMixin(Applic
    * @param {HTMLElement} target    The element that defined the [data-action].
    */
   static async #bulkDataRefresh(event, target) {
-    const refresh = await foundry.applications.api.Dialog.confirm({
-      window: { title: "SYRINSCAPE.BROWSER.REFRESHDATA.title" },
-      content: `<p>${game.i18n.localize("SYRINSCAPE.BROWSER.REFRESHDATA.content")}</p>`,
-      position: { width: 400 },
-    });
-
-    if (refresh) syrinscapeControl.storage.initializeSoundData(true);
+    await confirmRefreshSoundData();
   }
 
   /* -------------------------------------------------- */
@@ -642,4 +636,22 @@ export default class SyrinscapeBrowser extends HandlebarsApplicationMixin(Applic
       },
     };
   }
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Ask, then fetch the Syrinscape catalog and the soundset list again.
+ * @returns {Promise<boolean>}    Whether the GM confirmed.
+ */
+export async function confirmRefreshSoundData() {
+  const refresh = await foundry.applications.api.DialogV2.confirm({
+    window: { title: "SYRINSCAPE.BROWSER.REFRESHDATA.title" },
+    content: `<p>${game.i18n.localize("SYRINSCAPE.BROWSER.REFRESHDATA.content")}</p>`,
+    position: { width: 400 },
+  });
+  if (!refresh) return false;
+  // This also reloads the soundset list.
+  await syrinscapeControl.storage.initializeSoundData(true);
+  return true;
 }

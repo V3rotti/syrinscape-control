@@ -184,6 +184,7 @@ export default class SyrinscapeStorage {
     this.#soundsetData = data;
     this.#soundsets = null;
     if (ui.syrinscapeBrowser?.rendered) ui.syrinscapeBrowser.render();
+    Hooks.callAll("syrinscapeControl.soundSetsReady", this);
   }
 
   /* -------------------------------------------------- */
@@ -329,10 +330,16 @@ export default class SyrinscapeStorage {
           this.#playingMoods.clear();
           this.#playingElements.clear();
           this.#playingSamples.clear();
+          Hooks.callAll("syrinscapeMoodChanged", []);
         } else {
-          this.#playingMoods.delete(details.elementId);
+          // Ids arrive as numbers from the socket and as strings from the API.
+          const match = [...this.#playingMoods].find(id => String(id) === String(details.elementId));
+          if (match === undefined) break;
+          this.#playingMoods.delete(match);
+          this.#playing.delete(match);
+          this._togglePlayIcons(match, false);
+          Hooks.callAll("syrinscapeMoodChanged", this.playingMoods);
         }
-        Hooks.callAll("syrinscapeMoodChanged", this.playingMoods);
         break;
     }
   }
