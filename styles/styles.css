@@ -386,9 +386,17 @@ syrinscape-mood-picker {
   --syr-dim: var(--color-text-secondary, rgb(255 255 255 / 0.6));
   --syr-accent: var(--color-warm-2, #ff6400);
 
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
+  /* Only the active tab may show. A plain display rule here would beat Foundry's layered
+     ".tab:not(.active)" rule and draw this tab over the other sidebar tabs. */
+  &:not(.active) {
+    display: none !important;
+  }
+
+  &.active {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
 
   .syrinscape-sidebar-content {
     display: flex;
