@@ -14,6 +14,9 @@ export const EXALTED_SETTING = "exaltedSceneMoods";
 /** The world setting that limits the mood picker to some soundsets. */
 export const SOUNDSET_SETTING = "pickerSoundsets";
 
+/** The soundsets that existed when the filter was saved. Newer soundsets pass the filter. */
+export const SOUNDSET_KNOWN_SETTING = "pickerSoundsetsKnown";
+
 /** The world setting with the default combat moods. */
 export const COMBAT_SETTING = "combatMoods";
 
@@ -66,7 +69,10 @@ export function moodOptions() {
   if (!data) return [];
   const soundSets = syrinscapeControl.storage.soundSets;
   const allowed = new Set(game.settings.get(moduleId, SOUNDSET_SETTING) ?? []);
-  const moods = data.getByType("mood").filter(mood => !allowed.size || allowed.has(mood.soundset));
+  const known = new Set(game.settings.get(moduleId, SOUNDSET_KNOWN_SETTING) ?? []);
+  // Soundsets created after the filter was saved are shown, so new sets don't silently go missing.
+  const passes = set => !allowed.size || allowed.has(set) || (!!known.size && !known.has(set));
+  const moods = data.getByType("mood").filter(mood => passes(mood.soundset));
   const options = moods.map(mood => {
     const soundset = soundSets?.getName(mood.soundset)?.fullName ?? mood.soundset;
     return { value: mood.id, label: soundset ? `${soundset}: ${mood.name}` : mood.name, soundset: soundset ?? "", name: mood.name };
@@ -466,11 +472,40 @@ export function exaltedSceneInfo(payload) {
 /* -------------------------------------------------- */
 
 /**
+ * The Exalted Scene that was shown last, if any since the page loaded.
+ * @returns {{key: string|null, name: string}}
+ */
+export function liveExaltedScene() {
+  return lastExaltedBroadcast ? exaltedSceneInfo(lastExaltedBroadcast) : { key: null, name: "" };
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Link an Exalted Scene to moods, replacing its earlier link. No moods removes the link.
+ * @param {{key: string, name: string}} scene
+ * @param {string[]} moods
+ * @param {object} [options]
+ * @param {boolean} [options.stopOthers]
+ */
+export async function setExaltedLink({ key, name }, moods, { stopOthers } = {}) {
+  if (!key) return;
+  const links = foundry.utils.deepClone(game.settings.get(moduleId, EXALTED_SETTING));
+  moods = parseMoodIds(moods);
+  if (moods.length) links[key] = { name, moods, stopOthers: stopOthers ?? links[key]?.stopOthers ?? true };
+  else delete links[key];
+  await game.settings.set(moduleId, EXALTED_SETTING, links);
+}
+
+/* -------------------------------------------------- */
+
+/**
  * React to an Exalted Scenes broadcast.
  * @param {object} payload
  */
 function onExaltedBroadcast(payload) {
   lastExaltedBroadcast = payload;
+  Hooks.callAll("syrinscapeLiveSceneChanged", exaltedSceneInfo(payload));
   if (CONFIG.debug.audio || game.settings.get(moduleId, "debugExalted")) {
     console.log("Syrinscape Controller | Exalted Scenes broadcast payload:", payload);
   }
@@ -647,6 +682,7 @@ export async function openSoundsetFilterDialog() {
 
   const chosen = entries.filter((e, i) => result[`set_${i}`]).map(e => e.name);
   await game.settings.set(moduleId, SOUNDSET_SETTING, chosen);
+  await game.settings.set(moduleId, SOUNDSET_KNOWN_SETTING, entries.map(e => e.name));
   ui.notifications.info(game.i18n.format("SYRINSCAPE.SceneMoods.SoundsetSaved", { count: chosen.length }));
 }
 
@@ -683,6 +719,12 @@ export function registerSceneMoods() {
       default: {},
     });
     game.settings.register(moduleId, SOUNDSET_SETTING, {
+      type: new foundry.data.fields.ArrayField(new foundry.data.fields.StringField()),
+      scope: "world",
+      config: false,
+      default: [],
+    });
+    game.settings.register(moduleId, SOUNDSET_KNOWN_SETTING, {
       type: new foundry.data.fields.ArrayField(new foundry.data.fields.StringField()),
       scope: "world",
       config: false,
