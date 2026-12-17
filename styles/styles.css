@@ -386,24 +386,15 @@ syrinscape-mood-picker {
   --syr-dim: var(--color-text-secondary, rgb(255 255 255 / 0.6));
   --syr-accent: var(--color-warm-2, #ff6400);
 
-  /* Only the active tab may show. A plain display rule here would beat Foundry's layered
-     ".tab:not(.active)" rule and draw this tab over the other sidebar tabs. */
-  &:not(.active) {
-    display: none !important;
-  }
-
-  &.active {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-  }
+  /* Never set display on the tab itself: Foundry shows and hides sidebar tabs with it. */
+  overflow: hidden;
 
   .syrinscape-sidebar-content {
     display: flex;
     flex-direction: column;
     gap: var(--syr-gap);
-    flex: 1;
-    min-height: 0;
+    height: 100%;
+    box-sizing: border-box;
     padding: var(--syr-gap);
     overflow-y: auto;
   }
@@ -467,7 +458,6 @@ syrinscape-mood-picker {
       .syrinscape-es-scenes {
         flex: 1;
         min-height: 0;
-        max-height: none;
       }
     }
   }
@@ -579,7 +569,6 @@ syrinscape-mood-picker {
     input[type=search] {
       flex: 1;
       min-width: 0;
-      height: var(--syr-row);
     }
 
     button.icon {
@@ -597,8 +586,11 @@ syrinscape-mood-picker {
 
   /* Lists */
 
-  .syrinscape-list {
+  .syrinscape-mood-list {
     max-height: 300px;
+  }
+
+  .syrinscape-list {
     overflow-y: auto;
     margin: 0;
     padding: 0;

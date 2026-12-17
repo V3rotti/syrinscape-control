@@ -329,10 +329,10 @@ export default class SyrinscapeStorage {
           this.#playingMoods.clear();
           this.#playingElements.clear();
           this.#playingSamples.clear();
-        } else {
-          this.#playingMoods.delete(details.elementId);
+          Hooks.callAll("syrinscapeMoodChanged", []);
+        } else if (this.#playingMoods.delete(details.elementId)) {
+          Hooks.callAll("syrinscapeMoodChanged", this.playingMoods);
         }
-        Hooks.callAll("syrinscapeMoodChanged", this.playingMoods);
         break;
     }
   }

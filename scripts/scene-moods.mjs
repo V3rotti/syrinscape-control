@@ -127,7 +127,7 @@ async function stopOtherMoods(ids) {
     }
     const keep = new Set(ids);
     const newSets = new Set(ids.map(soundsetOf).filter(Boolean));
-    const tracked = parseMoodIds(syrinscapeControl.storage?.playingMoods ?? []);
+    const tracked = playingMoodIds();
     const playing = new Set([...activeLinked.ids, ...(combatState?.combatIds ?? []), ...tracked]);
     for (const id of playing) {
       if (keep.has(id)) continue;
@@ -472,6 +472,45 @@ export function exaltedSceneInfo(payload) {
 /* -------------------------------------------------- */
 
 /**
+ * The stored link of an Exalted Scene: by its key, else by its name (keys can change between versions).
+ * @param {Record<string, object>} links          The value of the Exalted link setting.
+ * @param {{key: string|null, name: string}} scene
+ * @returns {{key: string, link: object}|null}    The key the link is stored under, and the link.
+ */
+export function findExaltedLink(links, { key, name }) {
+  if (key && links?.[key]) return { key, link: links[key] };
+  if (!name) return null;
+  const entry = Object.entries(links ?? {}).find(([, l]) => l?.name === name);
+  return entry ? { key: entry[0], link: entry[1] } : null;
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * Play the moods linked to an Exalted Scene.
+ * @param {{key: string|null, name: string}} scene
+ * @param {object} [options]                      Options passed on to playLinkedMoods.
+ * @returns {Promise<boolean>}                    Whether anything was started.
+ */
+export async function playExaltedLink(scene, options = {}) {
+  const link = findExaltedLink(game.settings.get(moduleId, EXALTED_SETTING), scene)?.link;
+  if (!link?.moods?.length) return false;
+  return playLinkedMoods(link.moods, { stopOthers: link.stopOthers ?? true, ...options });
+}
+
+/* -------------------------------------------------- */
+
+/**
+ * The moods Syrinscape plays right now, as `m:<id>` ids.
+ * @returns {string[]}
+ */
+export function playingMoodIds() {
+  return parseMoodIds(syrinscapeControl.storage?.playingMoods ?? []);
+}
+
+/* -------------------------------------------------- */
+
+/**
  * The Exalted Scene that was shown last, if any since the page loaded.
  * @returns {{key: string|null, name: string}}
  */
@@ -491,9 +530,10 @@ export function liveExaltedScene() {
 export async function setExaltedLink({ key, name }, moods, { stopOthers } = {}) {
   if (!key) return;
   const links = foundry.utils.deepClone(game.settings.get(moduleId, EXALTED_SETTING));
+  const old = findExaltedLink(links, { key, name });
+  if (old) delete links[old.key];
   moods = parseMoodIds(moods);
-  if (moods.length) links[key] = { name, moods, stopOthers: stopOthers ?? links[key]?.stopOthers ?? true };
-  else delete links[key];
+  if (moods.length) links[key] = { name, moods, stopOthers: stopOthers ?? old?.link.stopOthers ?? true };
   await game.settings.set(moduleId, EXALTED_SETTING, links);
 }
 
@@ -505,18 +545,13 @@ export async function setExaltedLink({ key, name }, moods, { stopOthers } = {}) 
  */
 function onExaltedBroadcast(payload) {
   lastExaltedBroadcast = payload;
-  Hooks.callAll("syrinscapeLiveSceneChanged", exaltedSceneInfo(payload));
+  const scene = exaltedSceneInfo(payload);
+  Hooks.callAll("syrinscapeLiveSceneChanged", scene);
   if (CONFIG.debug.audio || game.settings.get(moduleId, "debugExalted")) {
     console.log("Syrinscape Controller | Exalted Scenes broadcast payload:", payload);
   }
-  if (!game.user.isActiveGM) return;
-
-  const { key, name } = exaltedSceneInfo(payload);
-  if (!key) return;
-  const links = game.settings.get(moduleId, EXALTED_SETTING);
-  const link = links[key] ?? Object.values(links).find(l => name && (l?.name === name));
-  if (!link?.moods?.length) return;
-  playLinkedMoods(link.moods, { stopOthers: link.stopOthers ?? true });
+  if (!game.user.isActiveGM || !scene.key) return;
+  playExaltedLink(scene);
 }
 
 /* -------------------------------------------------- */
@@ -551,8 +586,8 @@ function onRenderExaltedDock(app, html) {
 function updateNowPlaying() {
   const elements = document.querySelectorAll(".syrinscape-now-playing");
   if (!elements.length) return;
-  const ids = parseMoodIds(syrinscapeControl.storage?.playingMoods ?? []);
-  const esc = foundry.utils.escapeHTML ?? (s => s);
+  const ids = playingMoodIds();
+  const esc = foundry.utils.escapeHTML;
   const label = ids.length
     ? ids.map(id => esc(moodLabel(id))).join(", ")
     : game.i18n.localize("SYRINSCAPE.SceneMoods.NothingPlaying");
@@ -575,17 +610,18 @@ export async function openExaltedLinkDialog(target) {
   const i18n = key => game.i18n.localize(`SYRINSCAPE.SceneMoods.${key}`);
   const links = foundry.utils.deepClone(game.settings.get(moduleId, EXALTED_SETTING));
   const { key, name } = target ?? exaltedSceneInfo(lastExaltedBroadcast);
-  const esc = foundry.utils.escapeHTML ?? (s => s);
+  const esc = foundry.utils.escapeHTML;
+  const existing = key ? findExaltedLink(links, { key, name }) : null;
 
   let content = "";
   if (key) {
     content += `<p>${i18n(target ? "ExaltedScene" : "ExaltedLive")}: <strong>${esc(name)}</strong></p>`;
-    content += pickerFields("", links[key] ?? {});
+    content += pickerFields("", existing?.link ?? {});
   } else {
     content += `<p class="hint">${i18n("ExaltedNoLive")}</p>`;
   }
 
-  const others = target ? [] : Object.entries(links).filter(([k, v]) => (k !== key) && v?.moods?.length);
+  const others = target ? [] : Object.entries(links).filter(([k, v]) => (k !== existing?.key) && (k !== key) && v?.moods?.length);
   if (others.length) {
     content += `<h4>${i18n("ExaltedExisting")} (${others.length})</h4><ul class="syrinscape-exalted-links">`;
     for (const [i, [k, v]] of others.entries()) {
@@ -607,15 +643,15 @@ export async function openExaltedLinkDialog(target) {
     rejectClose: false,
     render: (event, dialog) => {
       const element = dialog?.element ?? event?.target?.element;
-      if (key) mountPicker(element, "moods", links[key]?.moods ?? []);
+      if (key) mountPicker(element, "moods", existing?.link.moods ?? []);
     },
   });
   if (!result) return false;
 
   if (key) {
     const moods = parseMoodIds(result.moods);
+    if (existing) delete links[existing.key];
     if (moods.length) links[key] = { name, moods, stopOthers: !!result.stopOthers };
-    else delete links[key];
   }
   for (const [i, [k]] of others.entries()) {
     if (result[`remove_${i}`]) delete links[k];
