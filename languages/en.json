@@ -122,7 +122,7 @@
       "DebugName": "Log Exalted Scenes broadcasts",
       "DebugHint": "Writes what Exalted Scenes sends to the browser console. Only needed for troubleshooting.",
       "SoundsetTitle": "Soundsets for the mood picker",
-      "SoundsetHint": "Tick the soundsets whose moods the picker should offer, for example the soundsets of your Syrinscape campaign. Tick none to offer all moods.",
+      "SoundsetHint": "Tick the soundsets whose moods the picker should offer, for example the soundsets of your Syrinscape campaign. Tick none to offer all moods. Soundsets you create later are offered until you save this filter again.",
       "SoundsetSearch": "Filter soundsets…",
       "SoundsetSaved": "The mood picker now offers moods from {count} soundsets (0 means all).",
       "SoundsetMenuName": "Mood picker soundsets",

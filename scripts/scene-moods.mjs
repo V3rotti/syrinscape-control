@@ -14,6 +14,9 @@ export const EXALTED_SETTING = "exaltedSceneMoods";
 /** The world setting that limits the mood picker to some soundsets. */
 export const SOUNDSET_SETTING = "pickerSoundsets";
 
+/** The soundsets that existed when the filter was saved. Newer soundsets pass the filter. */
+export const SOUNDSET_KNOWN_SETTING = "pickerSoundsetsKnown";
+
 /** The world setting with the default combat moods. */
 export const COMBAT_SETTING = "combatMoods";
 
@@ -66,7 +69,10 @@ export function moodOptions() {
   if (!data) return [];
   const soundSets = syrinscapeControl.storage.soundSets;
   const allowed = new Set(game.settings.get(moduleId, SOUNDSET_SETTING) ?? []);
-  const moods = data.getByType("mood").filter(mood => !allowed.size || allowed.has(mood.soundset));
+  const known = new Set(game.settings.get(moduleId, SOUNDSET_KNOWN_SETTING) ?? []);
+  // Soundsets created after the filter was saved are shown, so new sets don't silently go missing.
+  const passes = set => !allowed.size || allowed.has(set) || (!!known.size && !known.has(set));
+  const moods = data.getByType("mood").filter(mood => passes(mood.soundset));
   const options = moods.map(mood => {
     const soundset = soundSets?.getName(mood.soundset)?.fullName ?? mood.soundset;
     return { value: mood.id, label: soundset ? `${soundset}: ${mood.name}` : mood.name, soundset: soundset ?? "", name: mood.name };
@@ -647,6 +653,7 @@ export async function openSoundsetFilterDialog() {
 
   const chosen = entries.filter((e, i) => result[`set_${i}`]).map(e => e.name);
   await game.settings.set(moduleId, SOUNDSET_SETTING, chosen);
+  await game.settings.set(moduleId, SOUNDSET_KNOWN_SETTING, entries.map(e => e.name));
   ui.notifications.info(game.i18n.format("SYRINSCAPE.SceneMoods.SoundsetSaved", { count: chosen.length }));
 }
 
@@ -683,6 +690,12 @@ export function registerSceneMoods() {
       default: {},
     });
     game.settings.register(moduleId, SOUNDSET_SETTING, {
+      type: new foundry.data.fields.ArrayField(new foundry.data.fields.StringField()),
+      scope: "world",
+      config: false,
+      default: [],
+    });
+    game.settings.register(moduleId, SOUNDSET_KNOWN_SETTING, {
       type: new foundry.data.fields.ArrayField(new foundry.data.fields.StringField()),
       scope: "world",
       config: false,
