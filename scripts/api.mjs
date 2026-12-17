@@ -119,6 +119,8 @@ export async function stopMood(id) {
   id = (typeof id === "string") ? id.replace("m:", "").trim() : String(id);
   try {
     await syrinscape.player.controlSystem.stopMood(id);
+    // Syrinscape only reports "stop all", so forget a single stopped mood here.
+    syrinscapeControl.storage?._removePlaying("mood", { elementId: id });
     return true;
   } catch (err) {
     console.warn(err);

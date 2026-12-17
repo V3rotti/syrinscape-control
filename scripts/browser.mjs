@@ -651,7 +651,7 @@ export async function confirmRefreshSoundData() {
     position: { width: 400 },
   });
   if (!refresh) return false;
+  // This also reloads the soundset list.
   await syrinscapeControl.storage.initializeSoundData(true);
-  await syrinscapeControl.storage.loadSoundSets(true);
   return true;
 }

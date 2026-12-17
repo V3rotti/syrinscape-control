@@ -216,7 +216,6 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
    */
   #exaltedHTML(context) {
     const { live, liveMoods, playing, links } = context;
-    const byName = new Map(Object.values(links).map(l => [l?.name, l]));
 
     const liveBox = live.key
       ? `<div class="syrinscape-card live">
@@ -234,6 +233,10 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
       : `<p class="hint">${i18n("NoLiveScene")}</p>`;
 
     const scenes = findExaltedScenes();
+    // Fall back to a name match only for links whose key matches no scene (e.g. stored by an older version),
+    // so two scenes with the same name don't share a link.
+    const sceneKeys = new Set(scenes.map(s => s.key));
+    const byName = new Map(Object.entries(links).filter(([k]) => !sceneKeys.has(k)).map(([, l]) => [l?.name, l]));
     let linked = 0;
     const rows = scenes.map(({ key, name }) => {
       const ids = (links[key] ?? byName.get(name))?.moods ?? [];
@@ -287,7 +290,7 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
     const all = this.#moodCache.filter(o => words.every(w => o.search.includes(w)));
     const rows = all.slice(0, MOOD_LIMIT).map(({ value, label }) => {
       const playing = syrinscapeControl.storage?.isPlaying(value);
-      return `<li data-id="${value}" class="${playing ? "playing" : ""}">
+      return `<li data-id="${esc(value)}" class="${playing ? "playing" : ""}">
         <a data-action="toggleMood" class="scene"><span class="name">${esc(label)}</span></a>
         <a class="play" data-action="toggleMood"><i class="fa-solid ${playing ? "fa-stop" : "fa-play"}" inert></i></a></li>`;
     }).join("");
@@ -368,7 +371,8 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
    */
   static async #onPlayScene(event, target) {
     const { key, name } = target.closest("li").dataset;
-    await playExaltedLink({ key, name }, { force: true });
+    // A manual play starts the moods even during combat.
+    await playExaltedLink({ key, name }, { force: true, remember: false });
   }
 
   /**
@@ -429,7 +433,7 @@ function filterRows(rows, query) {
 export function setSyrinscapeVolume(value, { save = true } = {}) {
   if (!Number.isFinite(value)) return;
   try {
-    syrinscapeControl.utils.setVolume(value);
+    syrinscapeControl.utils.setVolume(value).catch(err => console.warn("Syrinscape Controller | Could not set the volume.", err));
   } catch (err) {
     console.warn("Syrinscape Controller | Could not set the volume.", err);
   }
@@ -542,10 +546,12 @@ export function registerSidebar() {
   };
   Hooks.on("syrinscapeMoodChanged", () => ui.syrinscape?.refreshPlaying());
   Hooks.on("syrinscapeLiveSceneChanged", rerender);
-  Hooks.on("syrinscapeControl.soundDataReady", () => {
+  const onCatalog = () => {
     ui.syrinscape?.clearMoodCache();
     rerender();
-  });
+  };
+  Hooks.on("syrinscapeControl.soundDataReady", onCatalog);
+  Hooks.on("syrinscapeControl.soundSetsReady", onCatalog);
   Hooks.on("createSetting", onSetting);
   Hooks.on("updateSetting", onSetting);
   Hooks.on("renderPlaylistDirectory", onRenderPlaylistDirectory);

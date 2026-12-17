@@ -530,10 +530,11 @@ export function liveExaltedScene() {
 export async function setExaltedLink({ key, name }, moods, { stopOthers } = {}) {
   if (!key) return;
   const links = foundry.utils.deepClone(game.settings.get(moduleId, EXALTED_SETTING));
-  const old = findExaltedLink(links, { key, name });
-  if (old) delete links[old.key];
+  // Only an entry under this key is replaced: a name match may belong to another scene of the same name.
+  const old = links[key];
+  delete links[key];
   moods = parseMoodIds(moods);
-  if (moods.length) links[key] = { name, moods, stopOthers: stopOthers ?? old?.link.stopOthers ?? true };
+  if (moods.length) links[key] = { name, moods, stopOthers: stopOthers ?? old?.stopOthers ?? true };
   await game.settings.set(moduleId, EXALTED_SETTING, links);
 }
 
@@ -650,7 +651,7 @@ export async function openExaltedLinkDialog(target) {
 
   if (key) {
     const moods = parseMoodIds(result.moods);
-    if (existing) delete links[existing.key];
+    delete links[key];
     if (moods.length) links[key] = { name, moods, stopOthers: !!result.stopOthers };
   }
   for (const [i, [k]] of others.entries()) {
