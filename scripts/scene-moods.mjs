@@ -558,50 +558,6 @@ function onExaltedBroadcast(payload) {
 /* -------------------------------------------------- */
 
 /**
- * Add a button to the Exalted Scenes live dock to link the live scene to moods.
- * @param {foundry.applications.api.ApplicationV2} app
- * @param {HTMLElement} html
- */
-function onRenderExaltedDock(app, html) {
-  if (!game.user.isGM || html.querySelector(".syrinscape-exalted-link")) return;
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "syrinscape-exalted-link";
-  button.innerHTML = `<i class="fa-solid fa-music" inert></i> <span>${game.i18n.localize("SYRINSCAPE.SceneMoods.ExaltedButton")}</span>`;
-  button.addEventListener("click", () => openExaltedLinkDialog());
-  html.prepend(button);
-
-  const status = document.createElement("div");
-  status.className = "syrinscape-now-playing";
-  button.after(status);
-  updateNowPlaying();
-}
-
-/* -------------------------------------------------- */
-
-/**
- * Show the mood Syrinscape is playing in the Exalted Scenes dock.
- * Moods started outside Foundry (Stream Deck, Syrinscape app) are shown too,
- * because the player reports every mood change of the session.
- */
-function updateNowPlaying() {
-  const elements = document.querySelectorAll(".syrinscape-now-playing");
-  if (!elements.length) return;
-  const ids = playingMoodIds();
-  const esc = foundry.utils.escapeHTML;
-  const label = ids.length
-    ? ids.map(id => esc(moodLabel(id))).join(", ")
-    : game.i18n.localize("SYRINSCAPE.SceneMoods.NothingPlaying");
-  for (const element of elements) {
-    element.classList.toggle("idle", !ids.length);
-    element.innerHTML = `<i class="fa-solid ${ids.length ? "fa-volume-high" : "fa-volume-xmark"}" inert></i> <span>${label}</span>`;
-    element.dataset.tooltip = ids.length ? label : "";
-  }
-}
-
-/* -------------------------------------------------- */
-
-/**
  * Open a dialog to link an Exalted Scene to moods. Without a target, the live scene is used
  * and the other links are listed for removal.
  * @param {{key: string, name: string}} [target]   A specific linked scene to edit.
@@ -816,8 +772,6 @@ export function registerSceneMoods() {
   Hooks.on("renderSceneConfig", onRenderSceneConfig);
   Hooks.on("updateScene", onUpdateScene);
   Hooks.on(EXALTED_BROADCAST_HOOK, onExaltedBroadcast);
-  Hooks.on("renderExaltedScenesGMLiveDock", onRenderExaltedDock);
-  Hooks.on("syrinscapeMoodChanged", updateNowPlaying);
   Hooks.on("combatStart", onCombatStart);
   Hooks.on("deleteCombat", onDeleteCombat);
 }

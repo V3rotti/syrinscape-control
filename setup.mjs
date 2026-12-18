@@ -10,6 +10,7 @@ import * as utils from "./scripts/api.mjs";
 import * as fields from "./scripts/fields.mjs";
 import * as sceneMoods from "./scripts/scene-moods.mjs";
 import * as moodLinks from "./scripts/mood-links.mjs";
+import { registerCatalogSetting } from "./scripts/catalog-file.mjs";
 import SyrinscapeSidebar, { registerSidebar, setSyrinscapeVolume } from "./scripts/sidebar.mjs";
 
 window.customElements.define(fields.HTMLStringTagsListElement.tagName, fields.HTMLStringTagsListElement);
@@ -54,6 +55,7 @@ CONFIG.ui.syrinscapeBrowser = SyrinscapeBrowser;
 
 Hooks.once("init", () => {
   SyrinscapeSettingsHandler.registerSettings();
+  registerCatalogSetting();
 
   registerSyrinscapePlaylistSound();
 });

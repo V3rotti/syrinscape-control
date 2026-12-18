@@ -30,6 +30,8 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
       launchPlayer: () => syrinscape.integration.launchAsGameMaster(),
       linkPlaying: SyrinscapeSidebar.#onLinkPlaying,
       editLive: () => openExaltedLinkDialog(),
+      playLive: () => playExaltedLink(liveExaltedScene(), { force: true, remember: false }),
+      sceneFilter: SyrinscapeSidebar.#onSceneFilter,
       editScene: SyrinscapeSidebar.#onEditScene,
       playScene: SyrinscapeSidebar.#onPlayScene,
       bulkLink: () => openBulkLinkDialog(),
@@ -49,6 +51,9 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
 
   /** Search text for the Exalted Scenes list. */
   #sceneQuery = "";
+
+  /** Which Exalted Scenes the list shows: "linked", "unlinked" or "all". */
+  #sceneFilter = "linked";
 
   /** Search text for the mood list. */
   #moodQuery = "";
@@ -123,7 +128,7 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
 
     const sceneSearch = html.querySelector("input[name=sceneSearch]");
     if (sceneSearch) {
-      const apply = () => filterRows(html.querySelectorAll(".syrinscape-es-scenes li"), this.#sceneQuery);
+      const apply = () => filterRows(html.querySelectorAll(".syrinscape-es-scenes li"), this.#sceneQuery, this.#sceneFilter);
       sceneSearch.addEventListener("input", () => {
         this.#sceneQuery = sceneSearch.value;
         apply();
@@ -226,9 +231,11 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
           </div>
         </div>
         <div class="syrinscape-buttons">
+          <button type="button" data-action="playLive" ${liveMoods.length ? "" : "disabled"}
+            data-tooltip="${i18n("PlayLinked")}"><i class="fa-solid fa-play" inert></i>${i18n("Play")}</button>
           <button type="button" data-action="linkPlaying" ${playing.length ? "" : "disabled"}
             data-tooltip="${i18n("LinkPlayingHint")}"><i class="fa-solid fa-link" inert></i>${i18n("LinkPlaying")}</button>
-          <button type="button" data-action="editLive"><i class="fa-solid fa-pen" inert></i>${i18n("Edit")}</button>
+          <button type="button" data-action="editLive" data-tooltip="${i18n("Edit")}"><i class="fa-solid fa-pen" inert></i>${i18n("Edit")}</button>
         </div>`
       : `<p class="hint">${i18n("NoLiveScene")}</p>`;
 
@@ -259,9 +266,13 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
         <button type="button" class="icon" data-action="bulkLink" data-tooltip="${i18n("BulkLink")}"><i class="fa-solid fa-layer-group" inert></i></button>
         <button type="button" class="icon" data-action="manager" data-tooltip="${i18n("AllLinks")}"><i class="fa-solid fa-list" inert></i></button>
       </div>
+      <div class="syrinscape-segmented" role="radiogroup">
+        ${["linked", "unlinked", "all"].map(f => `<button type="button" data-action="sceneFilter" data-filter="${f}"
+          class="${f === this.#sceneFilter ? "active" : ""}" aria-pressed="${f === this.#sceneFilter}">${i18n(`Filter.${f}`)}
+          <span class="count">${{ linked, unlinked: scenes.length - linked, all: scenes.length }[f]}</span></button>`).join("")}
+      </div>
       <ul class="syrinscape-es-scenes syrinscape-list">${rows}</ul>`;
-    const extra = game.i18n.format("SYRINSCAPE.Sidebar.SceneCount", { linked, total: scenes.length });
-    return this.#section("exalted", "fa-film", i18n("Exalted"), body, extra);
+    return this.#section("exalted", "fa-film", i18n("Exalted"), body);
   }
 
   /* -------------------------------------------------- */
@@ -398,6 +409,21 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
    * @param {PointerEvent} event
    * @param {HTMLElement} target
    */
+  static #onSceneFilter(event, target) {
+    this.#sceneFilter = target.dataset.filter;
+    for (const button of target.parentElement.querySelectorAll("button")) {
+      const on = button === target;
+      button.classList.toggle("active", on);
+      button.setAttribute("aria-pressed", String(on));
+    }
+    filterRows(this.element.querySelectorAll(".syrinscape-es-scenes li"), this.#sceneQuery, this.#sceneFilter);
+  }
+
+  /**
+   * @this {SyrinscapeSidebar}
+   * @param {PointerEvent} event
+   * @param {HTMLElement} target
+   */
   static #onToggleSection(event, target) {
     const section = target.closest("[data-section]");
     const id = section.dataset.section;
@@ -413,13 +439,18 @@ export default class SyrinscapeSidebar extends AbstractSidebarTab {
 /* -------------------------------------------------- */
 
 /**
- * Hide list rows that don't match every word of the query.
+ * Hide list rows that don't match every word of the query, or the linked filter.
  * @param {NodeListOf<HTMLElement>} rows
  * @param {string} query
+ * @param {"linked"|"unlinked"|"all"} [filter="all"]
  */
-function filterRows(rows, query) {
+function filterRows(rows, query, filter = "all") {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  for (const row of rows) row.hidden = !words.every(w => row.dataset.search?.includes(w));
+  for (const row of rows) {
+    const linked = row.classList.contains("linked");
+    const shown = (filter === "all") || ((filter === "linked") === linked);
+    row.hidden = !shown || !words.every(w => row.dataset.search?.includes(w));
+  }
 }
 
 /* -------------------------------------------------- */
@@ -438,8 +469,8 @@ export function setSyrinscapeVolume(value, { save = true } = {}) {
     console.warn("Syrinscape Controller | Could not set the volume.", err);
   }
   if (save) game.settings.set(moduleId, "volume", value);
-  for (const input of document.querySelectorAll("input[name=syrinscapeVolume]")) {
-    if (input.valueAsNumber !== value) input.value = value;
+  for (const input of document.querySelectorAll("[name=syrinscapeVolume]")) {
+    if (Number(input.value) !== value) input.value = value;
   }
 }
 
@@ -450,8 +481,8 @@ export function setSyrinscapeVolume(value, { save = true } = {}) {
  * @param {HTMLInputElement|null} slider
  */
 function bindVolumeSlider(slider) {
-  slider?.addEventListener("input", () => setSyrinscapeVolume(slider.valueAsNumber, { save: false }));
-  slider?.addEventListener("change", () => setSyrinscapeVolume(slider.valueAsNumber));
+  slider?.addEventListener("input", () => setSyrinscapeVolume(Number(slider.value), { save: false }));
+  slider?.addEventListener("change", () => setSyrinscapeVolume(Number(slider.value)));
 }
 
 /* -------------------------------------------------- */
@@ -468,30 +499,33 @@ function onRenderPlaylistDirectory(app, html) {
   const row = ambient?.closest("li") ?? ambient?.parentElement;
   if (!row) return;
 
-  // Copy Foundry's own Environment row, so the label, speaker icon and slider line up with the others.
+  // Copy Foundry's own Environment row (label, speaker icon, slider), so it lines up with the others.
   const own = row.cloneNode(true);
   own.classList.add("syrinscape-playlist-volume");
   for (const el of [own, ...own.querySelectorAll("*")]) {
     for (const attr of ["data-action", "id", "for", "data-tooltip", "aria-label"]) el.removeAttribute(attr);
   }
-  const label = own.querySelector("label") ?? own.querySelector(".label, span");
+  const label = own.querySelector("label");
   if (label) label.textContent = i18n("VolumeLabel");
+
+  // Same kind of slider as core (a range picker), but without core's "global-volume-slider" class,
+  // which core binds to its own volume settings.
   const value = game.settings.get(moduleId, "volume");
-  const old = own.querySelector("[name=globalAmbientVolume]");
-  const slider = document.createElement("input");
-  slider.type = "range";
-  slider.name = "syrinscapeVolume";
-  slider.min = "0";
-  slider.max = "1";
-  slider.step = "0.05";
-  slider.value = String(value);
-  slider.className = old.className;
+  const RangePicker = foundry.applications.elements?.HTMLRangePickerElement;
+  const slider = RangePicker
+    ? RangePicker.create({ name: "syrinscapeVolume", value, min: 0, max: 1, step: 0.05 })
+    : Object.assign(document.createElement("input"), { type: "range", name: "syrinscapeVolume", min: 0, max: 1, step: 0.05, value });
+  slider.classList.add("syrinscape-volume-slider");
   slider.ariaLabel = i18n("Volume");
-  old.replaceWith(slider);
+  own.querySelector("[name=globalAmbientVolume]").replaceWith(slider);
   row.after(own);
 
+  // Take over the size of core's slider, whatever rules core styles it with.
+  const style = getComputedStyle(ambient);
+  for (const prop of ["flex", "width", "maxWidth", "minWidth", "margin"]) slider.style[prop] = style[prop];
+
   bindVolumeSlider(slider);
-  // Stop Foundry's own volume handlers from treating this slider as one of theirs.
+  // Keep core's form handler from treating this slider as one of its own settings.
   for (const type of ["input", "change"]) slider.addEventListener(type, event => event.stopPropagation());
 }
 
@@ -551,7 +585,6 @@ export function registerSidebar() {
     rerender();
   };
   Hooks.on("syrinscapeControl.soundDataReady", onCatalog);
-  Hooks.on("syrinscapeControl.soundSetsReady", onCatalog);
   Hooks.on("createSetting", onSetting);
   Hooks.on("updateSetting", onSetting);
   Hooks.on("renderPlaylistDirectory", onRenderPlaylistDirectory);

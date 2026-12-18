@@ -1,5 +1,6 @@
 import { moduleId } from "./constants.mjs";
 import { cacheGet, cacheSet } from "./cache.mjs";
+import { CATALOG_SETTING, downloadCatalog, uploadCatalog } from "./catalog-file.mjs";
 
 /** @import { SyrinCollection } from "./api.mjs" */
 
@@ -72,8 +73,10 @@ export default class SyrinscapeStorage {
 
   /**
    * Perform initialization of sound data.
-   * The catalog lives in the GM's browser (IndexedDB), not in a world setting.
-   * @param {boolean} [reset=false] Whether to re-download the bulk data and reset the available lists.
+   * The catalog is kept in a file on the server (see catalog-file.mjs) and copied into the GM's
+   * browser (IndexedDB). A browser whose copy is older than the server file loads the file again,
+   * so switching between computers needs no refresh. Nothing of it is in a world setting.
+   * @param {boolean} [reset=false] Whether to re-download everything from Syrinscape.
    * @returns {Promise<boolean|void>}   Whether initialization was successful.
    */
   async initializeSoundData(reset = false) {
@@ -87,38 +90,82 @@ export default class SyrinscapeStorage {
       throw new Error("The sound data has already been initialized!");
     }
 
-    // not awaiting so this can run in parallel
-    this.loadSoundSets(reset);
-
-    // Always empty the legacy world setting. World settings are sent to every client on load,
+    // Always empty the legacy world settings. World settings are sent to every client on load,
     // so a catalog left there makes each player download it on every reload.
-    const legacy = await this.#takeLegacySetting("bulkData", {});
+    const legacyBulk = await this.#takeLegacySetting("bulkData", {});
+    const legacySets = await this.#takeLegacySetting("soundsetInfo", []);
 
-    /** @type {Record<string, object>|undefined} */
-    let data = reset ? null : await cacheGet("bulkData");
+    let bulk = null;
+    let sets = null;
+    let upload = reset;
 
-    if (foundry.utils.isEmpty(data) && !reset && legacy) {
-      data = legacy;
-      await cacheSet("bulkData", data);
+    if (!reset) {
+      const file = game.settings.get(moduleId, CATALOG_SETTING) ?? {};
+      bulk = await cacheGet("bulkData");
+      sets = await cacheGet("soundsetInfo");
+      const localVersion = await cacheGet("catalogVersion");
+
+      // Another computer saved a newer catalog: use it.
+      if (file.path && ((file.version !== localVersion) || foundry.utils.isEmpty(bulk))) {
+        const remote = await downloadCatalog();
+        if (remote) {
+          bulk = remote.bulkData;
+          sets = remote.soundsetInfo ?? sets;
+          await this.#storeLocal(bulk, sets, file.version);
+        }
+      }
+
+      if (foundry.utils.isEmpty(bulk) && legacyBulk) bulk = legacyBulk;
+      if (foundry.utils.isEmpty(sets) && legacySets) sets = legacySets;
+
+      // A catalog that only lives in this browser is put on the server once.
+      if (!file.path && !foundry.utils.isEmpty(bulk)) upload = true;
     }
 
-    if (foundry.utils.isEmpty(data)) {
+    if (foundry.utils.isEmpty(bulk)) {
       const rawData = await syrinscapeControl.sound.bulkData();
       if (!rawData) return false;
-      data = rawData.reduce((acc, e) => {
+      bulk = rawData.reduce((acc, e) => {
         acc[e.id] = e;
         return acc;
       }, {});
-      await cacheSet("bulkData", data);
+      upload = true;
       ui.notifications.success("SYRINSCAPE.BulkDataRequest.Success", { localize: true });
     }
+    if (foundry.utils.isEmpty(sets)) {
+      await syrinscape.config.init();
+      sets = await syrinscapeControl.sound.listSoundSets();
+      upload = true;
+    }
 
-    this.#bulk = data;
+    if (upload) {
+      const version = await uploadCatalog({ bulkData: bulk, soundsetInfo: sets });
+      await this.#storeLocal(bulk, sets, version);
+    }
+
+    this.#bulk = bulk;
     this.#collection = null;
+    this.#soundsetData = sets;
+    this.#soundsets = null;
     this.#initialized = true;
     if (reset) this.#resetBrowser();
+    else if (ui.syrinscapeBrowser?.rendered) ui.syrinscapeBrowser.render();
     Hooks.callAll("syrinscapeControl.soundDataReady", this);
     return true;
+  }
+
+  /* -------------------------------------------------- */
+
+  /**
+   * Keep the catalog in this browser.
+   * @param {object} bulk
+   * @param {object[]} sets
+   * @param {number|null} version   The version of the server file it matches.
+   */
+  async #storeLocal(bulk, sets, version) {
+    await cacheSet("bulkData", bulk);
+    await cacheSet("soundsetInfo", sets);
+    await cacheSet("catalogVersion", version ?? null);
   }
 
   /* -------------------------------------------------- */
@@ -148,43 +195,6 @@ export default class SyrinscapeStorage {
       collection.set(id, object);
     }
     return this.#collection = collection;
-  }
-
-  /* -------------------------------------------------- */
-
-  /**
-   * Loads up soundset data.
-   * @param {boolean} [reset=false]   Whether to reload the list of soundsets.
-   */
-  async loadSoundSets(reset = false) {
-    if (!game?.ready) {
-      Hooks.once("ready", () => this.loadSoundSets(reset));
-      return;
-    }
-    if (!game.user?.isActiveGM) return;
-
-    if (this.#soundsetData && !reset) {
-      throw new Error("The soundsets have already been initialized!");
-    }
-
-    // See initializeSoundData: the legacy world setting is emptied in any case.
-    const legacy = await this.#takeLegacySetting("soundsetInfo", []);
-
-    let data = reset ? null : await cacheGet("soundsetInfo");
-    if (foundry.utils.isEmpty(data) && !reset && legacy) {
-      data = legacy;
-      await cacheSet("soundsetInfo", data);
-    }
-    if (foundry.utils.isEmpty(data)) {
-      await syrinscape.config.init();
-      data = await syrinscapeControl.sound.listSoundSets();
-      await cacheSet("soundsetInfo", data);
-    }
-
-    this.#soundsetData = data;
-    this.#soundsets = null;
-    if (ui.syrinscapeBrowser?.rendered) ui.syrinscapeBrowser.render();
-    Hooks.callAll("syrinscapeControl.soundSetsReady", this);
   }
 
   /* -------------------------------------------------- */

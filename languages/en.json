@@ -110,8 +110,6 @@
       "Remove": "Remove",
       "StopOthersLabel": "Stop other moods first",
       "StopOthersHint": "Stops the moods that don't belong to this scene before its moods start. See the \"Scene change\" module setting.",
-      "ExaltedButton": "Syrinscape mood",
-      "NothingPlaying": "No mood playing",
       "ExaltedTitle": "Syrinscape moods for Exalted Scenes",
       "ExaltedLive": "Live scene",
       "ExaltedNoLive": "No Exalted Scene was broadcast since the last reload. Show a scene to the players, then open this again to link it.",
@@ -194,7 +192,6 @@
       "BulkLink": "Bulk link",
       "AllLinks": "All links",
       "SceneSearch": "Search scenes or moods",
-      "SceneCount": "{linked}/{total} linked",
       "PlayLinked": "Play linked moods",
       "Linked": "Linked {scene} to {mood}.",
       "Moods": "Moods",
@@ -205,7 +202,13 @@
       "SoundsetFilter": "Soundset filter",
       "OwnVolumeName": "Own Syrinscape volume",
       "OwnVolumeHint": "Give Syrinscape its own volume slider (in the Syrinscape tab and below the Environment slider in the playlists tab) instead of following the Environment volume. Each player sets their own. On by default.",
-      "Browser": "Browser"
+      "Browser": "Browser",
+      "Play": "Play",
+      "Filter": {
+        "linked": "Linked",
+        "unlinked": "Unlinked",
+        "all": "All"
+      }
     }
   }
 }

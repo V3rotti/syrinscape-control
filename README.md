@@ -77,9 +77,13 @@ Then enable **Syrinscape Controller** in your world under Game Settings → Mana
 GMs get a **Syrinscape** tab (palm tree icon) in the right sidebar with everything in one place:
 
 - **Now playing:** the mood Syrinscape plays, also when you started it from a Stream Deck or the Syrinscape app. Stop all, the Syrinscape volume, the full browser and the Syrinscape web player.
-- **Exalted Scenes:** the scene that is live right now and its linked moods. **Link playing mood** links whatever plays right now to the live scene in one click. Below that, every Exalted Scene with its moods: search, click a scene to edit its link, or press ▶ to play its moods. Bulk link and the link manager are here too.
+- **Exalted Scenes:** the live scene with Play, Link playing and Edit, and a filterable list of all scenes. See [Moods for Exalted Scenes](#moods-for-exalted-scenes).
 - **Moods:** a quick search over your moods with play and stop.
 - **Tools:** Refresh listing and the mood picker soundset filter. The full Syrinscape Browser opens from the Browser button under Now playing.
+
+### The catalog is saved on the server
+
+The list of your soundsets and moods is saved as a file on the Foundry server (on the Forge: in your Assets Library, folder `syrinscape-control/<world>`), and each GM browser keeps a copy. When you open the world on another computer, it loads the newer file by itself, so you only press **Refresh listing** after you created or changed something in Syrinscape. The file contains no Syrinscape token, and players never download it.
 
 ### Own Syrinscape volume
 
@@ -97,14 +101,11 @@ When you **activate** the scene, its moods start for everyone. Moods that are al
 
 ## Moods for Exalted Scenes
 
-When Exalted Scenes is active, its GM live dock gets two buttons:
+Everything for Exalted Scenes is in the **Exalted Scenes** block of the [Syrinscape tab](#the-syrinscape-sidebar-tab):
 
-- **♪ Syrinscape mood:** links the scene that is *currently broadcast* to moods. Broadcast a scene to your players, click the button, pick one or more moods, and click Save. From then on, broadcasting that scene starts its moods.
-- **☰ (list):** opens the [link manager](#the-link-manager).
-
-The dialog also lists your other linked scenes. Tick a scene and save to remove its link.
-
-If you have many Exalted Scenes, use **Bulk link** in the link manager instead of linking them one by one.
+- **Live scene:** the scene that is broadcast right now and its moods. **Play** starts its moods, **Link playing** links whatever plays right now to it (for example a mood you started from a Stream Deck), and **Edit** opens the mood picker for it. From then on, broadcasting that scene starts its moods.
+- **Scene list:** all your Exalted Scenes with their moods. Filter by **Linked** (default), **Unlinked** or **All**, search by scene or mood name, click a scene to edit its link, or press ▶ to play its moods.
+- **Bulk link** and the [link manager](#the-link-manager) sit next to the search field.
 
 ## Combat music
 
