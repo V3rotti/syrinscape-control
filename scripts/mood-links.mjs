@@ -591,18 +591,4 @@ export function registerMoodLinks() {
       restricted: true,
     });
   });
-
-  // Small "all links" button next to the "Syrinscape mood" button in the Exalted Scenes dock.
-  Hooks.on("renderExaltedScenesGMLiveDock", (app, html) => {
-    if (!game.user.isGM || html.querySelector(".syrinscape-links-open")) return;
-    const anchor = html.querySelector(".syrinscape-exalted-link");
-    if (!anchor) return;
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "syrinscape-links-open";
-    button.dataset.tooltip = "SYRINSCAPE.Links.Title";
-    button.innerHTML = "<i class=\"fa-solid fa-list\" inert></i>";
-    button.addEventListener("click", () => openMoodLinksManager());
-    anchor.after(button);
-  });
 }

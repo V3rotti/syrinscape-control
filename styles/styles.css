@@ -225,39 +225,6 @@ syrinscape-mood-picker {
   }
 }
 
-.syrinscape-exalted-link {
-  display: inline-flex;
-  width: calc(100% - 40px);
-  margin-bottom: 4px;
-}
-
-.syrinscape-links-open {
-  display: inline-flex;
-  width: 36px;
-  margin-bottom: 4px;
-  margin-left: 4px;
-}
-
-.syrinscape-now-playing {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-  padding: 2px 6px;
-  font-size: var(--font-size-12, 12px);
-  white-space: nowrap;
-  overflow: hidden;
-
-  span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &.idle {
-    opacity: 0.6;
-  }
-}
-
 .syrinscape-exalted-links {
   max-height: 220px;
   overflow-y: auto;
@@ -584,6 +551,40 @@ syrinscape-mood-picker {
     height: var(--syr-row);
   }
 
+  /* Linked / Unlinked / All */
+
+  .syrinscape-segmented {
+    display: flex;
+    border: 1px solid var(--syr-line);
+    border-radius: var(--syr-radius);
+    overflow: hidden;
+
+    button {
+      flex: 1 1 0;
+      height: 24px;
+      gap: 4px;
+      padding: 0 4px;
+      border: none;
+      border-radius: 0;
+      font-size: var(--font-size-12, 12px);
+      background: transparent;
+
+      & + button {
+        border-left: 1px solid var(--syr-line);
+      }
+
+      .count {
+        color: var(--syr-dim);
+        font-size: var(--font-size-11, 11px);
+      }
+
+      &.active {
+        background: rgb(255 255 255 / 0.1);
+        color: var(--syr-accent);
+      }
+    }
+  }
+
   /* Lists */
 
   .syrinscape-mood-list {
@@ -677,4 +678,9 @@ syrinscape-mood-picker {
       }
     }
   }
+}
+
+/* The Syrinscape row in the playlists tab: core hides the number box of its volume sliders. */
+.syrinscape-playlist-volume range-picker input[type=number] {
+  display: none;
 }
